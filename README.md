@@ -89,7 +89,7 @@ public/            画面。組み立て作業はなく、このまま配られ�
   js/online.js     園の出入り、招待、時刻、花火、一覧
   js/main.js ほか  園の描画、乗り物、来園者
   check.html       つながりの確認（/check で開く）
-server/index.js    接続の受付。入る園を決める
+server/index.js    接続の受付。入る園を決める。招待リンク（/i）と自己点検（/ws/test）
 server/park.js     1つの園（Durable Object）。位置と動作を受け取り、全員へ配る
 wrangler.jsonc     Cloudflare に置くための設定
 ```

@@ -3,7 +3,7 @@
   "name": "stellaporto-online",
   "main": "server/index.js",
   "compatibility_date": "2026-09-01",
-  "assets": { "directory": "./public", "run_worker_first": ["/ws/*"] },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/ws/*", "/i"] },
   "durable_objects": { "bindings": [{ "name": "PARK", "class_name": "Park" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Park"] }],
   // エラーの記録だけを残す。接続ごとの記録には接続元の番号や招待リンクが入るので、残さない

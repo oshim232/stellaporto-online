@@ -1,6 +1,5 @@
-// 入口。/ws/ への接続だけをここで受け、入る園を決めてつなぐ。画面のファイルは Cloudflare がそのまま配る
+// 入口。/ws/ への接続と、招待リンクの /i だけをここで受ける。ほかの画面のファイルは Cloudflare がそのまま配る
 import { okPark, PUBLIC, VER, MOVE, SIZE, pack } from '../public/js/share.js';
-import { long } from './long.js';
 export { Park } from './park.js';
 
 // つなげない理由を番号で伝えて閉じる（ブラウザーには、つながる前の失敗の理由が見えないため）
@@ -29,11 +28,17 @@ async function test(env) {
   } catch (e) { console.error('test', e); return { ok: false, done, error: String(e && e.message || e).slice(0, 200) }; } finally { for (const q of all) try { q.w.close(1000, 'bye'); } catch { } }
 }
 
+// 招待リンク（/i）。中身は表紙と同じ。LINE などに貼ったときに絵が出るよう、絵のアドレスだけを https から始まる形に書きかえる
+async function invite(u, env) {
+  const r = await env.ASSETS.fetch(new URL('/', u)); if (r.status !== 200) return r; const h = new Headers(r.headers); for (const k of ['content-length', 'content-encoding', 'etag']) h.delete(k);
+  return new Response((await r.text()).replace('content="./icons/share.jpg"', `content="${u.origin}/icons/share.jpg"`), { headers: h });
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), want = u.pathname.startsWith('/ws/') ? u.pathname.slice(4) : null;
+    if (u.pathname === '/i') return invite(u, env);
     if (want === null) return new Response('ページが見つかりません', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
-    if (want === 'long' && req.method === 'GET') return long(env);
     if (want === 'test' && req.method === 'GET') return Response.json(await test(env), { headers: { 'cache-control': 'no-store' } });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket でつないでください', { status: 426, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     // ほかのサイトに置かれたページからは使わせない
