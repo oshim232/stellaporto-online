@@ -1,7 +1,7 @@
 // いっしょに歩くしくみのまとめ役：接続と人の表示をつなぎ、名前・しぐさ・園の人たち・招待の画面を受け持つ
 import { Net } from './net.js';
 import { Mates, seatUp } from './mates.js';
-import { HEAD, TAIL, NAME, ACTS, WORDS, SAY, CAP, DAY, CHAP, chapter, okPark, nameFix, nameAuto, nameCut, parkName, clock } from './share.js';
+import { HEAD, TAIL, NAME, ACTS, WORDS, SAY, mime, CAP, DAY, CHAP, chapter, okPark, nameFix, nameAuto, nameCut, parkName, clock } from './share.js';
 import { face, nameOf } from './roster.js';
 const $ = id => document.getElementById(id), pick = L => L[Math.floor(Math.random() * L.length)], ABC = 'abcdefghijkmnpqrstuvwxyz23456789';
 const el = (t, x, k) => { const e = document.createElement(t); if (x !== undefined && x !== '') e.textContent = x; if (k) e.className = k; return e; };
@@ -15,7 +15,7 @@ export class Online {
   constructor(a) {
     this.a = a; this.mode = 'solo'; this.sky = null; this.top = []; this.skip = new Set(); this.gone = new Map(); this.skT = 0; this.seed = 0; this.res = null; this.ch = -1; this.ui = false; this.wait = null;
     const n = a.mem.get('name'); this.name = nameFix(Array.isArray(n) ? (HEAD[n[0]] || '') + (TAIL[n[1]] || '') : n) || nameAuto(); if (this.name !== n) a.mem.set('name', this.name); const h = location.hash.slice(1); this.inv = okPark(h) ? h : '';
-    this.mates = new Mates($('tags')); this.net = new Net({ state: (s, w) => this.state(s, w), hello: o => this.hello(o), msg: o => this.msg(o), batch: L => this.mates.batch(L) }, () => ({ k: a.opt.who, n: this.name }));
+    this.mates = new Mates($('tags'), k => svg(ICON[k])); this.net = new Net({ state: (s, w) => this.state(s, w), hello: o => this.hello(o), msg: o => this.msg(o), batch: L => this.mates.batch(L) }, () => ({ k: a.opt.who, n: this.name }));
     addEventListener('hashchange', () => { const p = location.hash.slice(1); if (okPark(p) && p !== this.net.g) { this.inv = p; if (this.a.playing) this.go(p); else this.titleUI(); } });
   }
   get on() { return this.net.state === 'on'; } get live() { return this.mode !== 'solo' && this.net.off !== null; }
@@ -44,7 +44,7 @@ export class Online {
     if (o.t === 'in') { const m = this.enter(o.p, o.q), g = this.gone.get(this.id(o.p)); this.gone.delete(this.id(o.p)); if (g) clearTimeout(g); else if (!o.q && !m.away) { this.feed(`${m.cut}さんが|来ました`, m.k); this.a.snd.tick(2); this.a.snd.pip(1320, .12, .3, .05, 'triangle', 1.002); } }
     else if (o.t === 'out') { const m = M.drop(o.i); if (m && !m.away) { const k = this.id(m); this.gone.set(k, setTimeout(() => { this.gone.delete(k); this.feed(`${m.cut}さんが|帰りました`, m.k); }, 6000)); } }
     else if (o.t === 'me') { if (o.i !== me) { const m = M.M.get(o.i); if (m) this.enter({ i: o.i, k: o.k, n: o.n, r: m.r }, true); } }
-    else if (o.t === 'do') { const m = M.act(o.i, o.e); if (m && m.on) { const p = this.a.PLR.eye || this.a.PLR.p, d = Math.hypot(m.x - p[0], m.z - p[2]); if (d < 40) this.a.snd.pip(o.e >= SAY ? 980 : 1240, 0, .14, .06 * (1 - d / 48), 'triangle', 1.2); } }
+    else if (o.t === 'do') { const m = M.act(o.i, o.e); if (m && m.on) { const p = this.a.PLR.eye || this.a.PLR.p, d = Math.hypot(m.x - p[0], m.z - p[2]); if (d < 40) { this.a.snd.pip(o.e >= SAY ? 980 : 1240, 0, .14, .06 * (1 - d / 48), 'triangle', 1.2); this.a.snd.act(mime(o.e), 1 - d / 44); } } }
     else if (o.t === 'ride') { if (o.i === me) { M.me = { r: o.r }; M.seats(); if (o.r) { this.res = o.r; this.seat(); } } else { M.ride(o.i, o.r); if (o.r) this.phase(o.r); } }
     else if (o.t === 'sky') { const w = this.sky; this.sky = { h: o.h, w: o.w, f: o.f, at: o.at }; const m = M.M.get(o.i); if (m && w && w.h !== o.h) this.feed(`${m.cut}さんが|時刻を|変えました`, m.k); this.light(false); if (this.a.sheet === 'tm') this.a.timeUI(); }
     else if (o.t === 'star') { this.top = o.top; const m = M.M.get(o.i), s = Number(o.p).toLocaleString('ja-JP'); if (o.i === me) this.rank(o); else if (m && !m.away) this.feed(`${m.cut}さんが|星すくいで|${s}点|${o.r === 1 ? '（この園で1位）' : ''}`, m.k); }
@@ -74,7 +74,7 @@ export class Online {
   }
   // 近くにいる人（あいさつの相手）
   close(p) { let b = null, bd = 2.6; for (const m of this.mates.M.values()) { if (!m.on || m.r || m.away) continue; const d = Math.hypot(m.x - p[0], m.z - p[2]); if (d < bd && Math.abs(m.y - p[1]) < 1.6) { bd = d; b = m; } } return b; }
-  act(e) { this.net.send({ t: 'do', e }); const a = this.a; a.snd.pip(e >= SAY ? 980 : 1240, 0, .14, .05, 'triangle', 1.2); if (e < SAY && ACTS[e][0] !== 'heart') { a.gesture(ACTS[e][0]); if (a.PLR.fp || a.PLR.ride) this.feed(`しぐさ：${ACTS[e][1]}`, a.opt.who); } else { if (e === SAY || e === SAY + 1 || e === SAY + 11) a.gesture('wave'); if (a.PLR.fp || a.PLR.ride) this.feed(e >= SAY ? `「${WORDS[e - SAY]}」` : 'ハートを送りました', a.opt.who); else this.mates.own(e); } }
+  act(e) { this.net.send({ t: 'do', e }); const a = this.a; a.snd.pip(e >= SAY ? 980 : 1240, 0, .14, .05, 'triangle', 1.2); a.snd.act(mime(e), 1); a.gesture(mime(e)); if (a.PLR.fp || a.PLR.ride) this.feed(e >= SAY ? `「${WORDS[e - SAY]}」` : `しぐさ：${ACTS[e][1]}`, a.opt.who); else this.mates.own(e); }
 
   // --- 画面部品 ---
   feed(t, k) { const b = $('feed'), p = el('p'); if (k) p.append(face(k)); p.append(cut(el('span'), t)); b.append(p); while (b.children.length > 3) b.firstChild.remove(); setTimeout(() => { p.classList.add('off'); setTimeout(() => p.remove(), 500); }, 6200); }

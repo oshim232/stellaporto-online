@@ -15,6 +15,8 @@ export const nameCut = s => { const h = HEAD.find(h => s.length > h.length && s.
 export const ACTS = [['wave', '手をふる'], ['cheer', 'ばんざい'], ['clap', '拍手'], ['bow', 'おじぎ'], ['point', '指さす'], ['photo', '写真をとる'], ['dance', 'おどる'], ['heart', 'ハート']];
 export const SAY = 100;
 export const WORDS = ['こんにちは', 'はじめまして', 'いっしょに行こう', 'いっしょに乗ろう', 'こっちだよ', 'ついていくね', 'ちょっと待って', 'すごいね', 'きれいだね', '花火を見よう', 'ありがとう', 'またね'];
+// ひとことに添えるしぐさ（WORDS と同じ並び。空ならしぐさなし）
+export const MIME = ['wave', 'bow', 'point', 'cheer', 'point', '', '', 'clap', 'clap', 'point', 'bow', 'wave'], mime = e => e < SAY ? ACTS[e][0] : MIME[e - SAY];
 export const okAct = e => Number.isInteger(e) && ((e >= 0 && e < ACTS.length) || (e >= SAY && e < SAY + WORDS.length));
 
 // 姿：キャラクター m01〜16、来園者 p・s・a 01〜16

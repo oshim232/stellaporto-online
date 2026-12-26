@@ -6,7 +6,8 @@ import { buildWorld, AREA } from './world.js';
 import { DET } from './mesh.js';
 import { lighting } from './timeofday.js';
 import { People, loadCast } from './people.js';
-import { Crowd } from './crowd.js';
+import { Crowd, turn } from './crowd.js';
+import { LAST, free, again as anew } from './acts.js';
 import { Friends, FRIENDS } from './friends.js';
 import { picker, spots, tags, face, nameOf, roleOf, known } from './roster.js';
 import * as full from './full.js';
@@ -31,7 +32,8 @@ const ON = new Online({
   opt, mem, snd, AREA, get R() { return R; }, get W() { return W; }, get PE() { return PE; }, get PLR() { return PLR; }, get DV() { return DV; }, get fx() { return fx; }, get sheet() { return sheet; }, get playing() { return state === 'play'; }, get ready() { return state === 'title'; }, get weatherIs() { return wxOn; }, get mapMode() { return mmode; },
   open: id => open(id), travel: (...a) => travel(...a), tip: (t, ms) => { if (state === 'play') tip(t, ms); else why(t); }, show: (a, b) => show(a, b), zone: p => findZone(p), card: m => mateCard(m), timeUI: () => timeUI(), whoUI: () => whoUI(), facing: m => { PLR.face = turnTo(m); PLR.pitch = -.06; },
   setHour(h) { if (DV && DV.dark) { DV.h0 = h; return; } hour = h; tw = null; if (R && R.L) { R.setLight(light(h), false); clockUI(); } }, goTime: h => goTime(h), weather() { if (R && R.L && !tw && !(DV && DV.dark)) R.setLight(light(hour), false); },
-  jump(d) { if (PLR) PLR.r0 = (PLR.r0 || 0) + d; if (fx) fx.fw.shift(d); if (W) W.sh.mono -= d; }, gesture(k) { body.hi = 0; body.ges = { k, t: 2.8, t0: 0 }; },
+  jump(d) { if (PLR) PLR.r0 = (PLR.r0 || 0) + d; if (fx) fx.fw.shift(d); if (W) W.sh.mono -= d; }, gesture(k) { // 近くに人がいればその人へ、いなければカメラのほうへ向いて見せる。指さすときは、のばした腕が見ている先を指すように、ななめに立つ
+    if (!k) return; const own = PLR.fp || PLR.ride, m = own ? null : ON.close(PLR.p); body.hi = 0; anew(body, k); body.ges = { k, t: LAST[k], to: own ? null : m ? turnTo(m) : PLR.yaw + (k === 'point' ? free(body) * .42 : .3) }; },
 });
 const vw = () => $('view').clientWidth || innerWidth, vh = () => $('view').clientHeight || innerHeight; // 画面いっぱいに広げた描画面の大きさ
 
@@ -125,7 +127,7 @@ function step(dt, slow) { // slow: 工程ごとに区切って描く（読み込
   if (state === 'play' && PLR.ride && PLR.ride.step && PLR.ride.step(dt)) return ON.mates.hide(); // 海の中は、乗り物の側で描く
   const t = ON.clock(R.time, dt); R.time = t - dt; if (tw) { tw.t += dt / tw.d; const k = Math.min(1, tw.t), e = k * k * (3 - 2 * k); hour = mix(tw.a, tw.b, e); if (k >= 1) { hour = tw.b; tw = null; R.setLight(light(hour), false); } else if ((R.frameNo % 3) === 0) R.quickLight(light(hour)); clockUI(); }
   { const d = wx().wet - R.wet; if (d) R.wet += clamp(d, -dt * .4, dt * .6); } dyn(t); let cam; if (state === 'play') { cam = PLR.update(dt, t); if (PLR.ride && PLR.ride.dur && t - PLR.r0 > PLR.ride.dur - 1.5 && !leaving) leave(); } else { cam = titleCam(t); body.hide = true; } const e = cam.p; FR.update(dt, state === 'play' && !PLR.ride ? PLR.p : null, opt.who, body.f.eye, state === 'play' ? null : POSE); CR.show = fx.fw.on; CR.update(dt, t, state === 'play' && !PLR.ride ? PLR.p : [e[0], 0, e[2]], cam.d, body.f.r * 1.2, ON.mates.size ? ON.mates.near(e) : null); CR.carry(dt, t, e, W.busy); if (opt.ppl < 2 || ON.mates.size) { let i = 0; const n = Math.max(6, CR.ag.length * [.35, .7, 1][opt.ppl] - ON.mates.size); for (const a of CR.ag) a.p.hide = i++ >= n; } // ほかの人が増えたぶん、園の来園者を減らして重さをそろえる
-  if (body.ges) { const g = body.ges; g.t -= dt; g.t0 += dt; const on = g.t > 0 && PLR.v < .5; body.pose = on ? g.k : ''; body.pt = g.t0; body.gr = clamp((body.gr || 0) + (on ? dt * 3 : -dt * 3)); if (g.t < -.5) { body.ges = null; body.pose = ''; body.gr = 0; } } else if (body.hi > 0) { body.hi -= dt; const on = body.hi > .35 && PLR.v < .4; body.pose = on ? 'wave' : ''; body.gr = clamp((body.gr || 0) + (on ? dt * 3 : -dt * 3)); } else if (body.pose || body.gr) { body.pose = ''; body.gr = 0; }
+  if (body.ges) { const g = body.ges; g.t -= dt; if (g.t > 0 && PLR.v < .5) { body.pose = g.k; if (g.to !== null && !PLR.ride) PLR.face = turn(PLR.face, g.to, dt * 9); } else { body.ges = null; body.pose = ''; } } else if (body.hi > 0) { body.hi -= dt; body.pose = body.hi > .35 && PLR.v < .4 ? 'wave' : ''; } else if (body.pose) body.pose = '';
   ON.tick(dt, t, cam, state !== 'play' || !$('hud').classList.contains('on')); fx.update(dt, t, R, !ON.live ? fire && R.L.night > .55 && state !== 'load' : ON.fire(t, R.L.night > .55)); if (slow) return R.passes(cam, dt); R.frame(cam, dt); if (state === 'play') { watch(dt, cam); }
 }
 // 描画が重いときは内部解像度を下げ、余裕があれば戻す
@@ -208,7 +210,7 @@ function meetAt(id) {
   const p = FR.by(id); let b = null; for (const r of [2.4, 2.8, 2.1, 3.3]) for (const a of [0, .35, -.35, .7, -.7, 1.1, -1.1]) { const x = p.x + Math.sin(p.y0 + a) * r, z = p.z + Math.cos(p.y0 + a) * r; if (!b && W.free(x, z, p.y, .36)) b = [x, p.y, z, p.y0 + a]; } if (b) travel(b[0], b[1], b[2], b[3] + (PLR.fp ? 0 : innerWidth > innerHeight ? .8 : .5), () => { PLR.face = turnTo(p); PLR.pitch = -.06; });
 }
 // 歩く人を変える。姿が見えるように、主観のときは第三者の視点へ切り替える
-function setWho(id) { opt.who = id; mem.set('who', id); if (body && PE.F) { PE.turn(body, id); body.hi = 0; body.gr = 0; body.pose = ''; body.ges = null; if (PLR && PLR.fp && state === 'play') ui.toggleView(); } ON.who(); whoUI(); }
+function setWho(id) { opt.who = id; mem.set('who', id); if (body && PE.F) { PE.turn(body, id); body.hi = 0; body.pose = ''; body.ges = null; if (PLR && PLR.fp && state === 'play') ui.toggleView(); } ON.who(); whoUI(); }
 let whoUI = () => { };
 function travel(x, y, z, yaw, then) { open(null); black(() => { if (PLR.ride) { if (PLR.ride.exit) PLR.ride.exit(); PLR.ride = null; ON.unride(); $('side').hidden = false; $('joy').hidden = false; } ON.net.jump = true; PLR.go(x, y, z, yaw); then && then(); const h = W.groundAt(x, z, y + 1.2, 1); if (h > -50) PLR.p[1] = h; R.frameNo = 0; R.cas[2].c = null; zone = null; for (const a of CR.ag) if (!a.lead && Math.hypot(a.p.x - x, a.p.z - z) > 70 && Math.random() < .8) CR.spawn(a, false, [x, 0, z], [0, 0, 0]); CR.f = 0; }); }
 function buildUI() {

@@ -1,9 +1,10 @@
 // いっしょに歩く人たち：届いた位置をなめらかにつなぎ、姿・しぐさ・乗車中の席・頭の上の名札を動かす
-import { ACTS, SAY, WORDS, RIDES, nameCut, F_JUMP } from './share.js';
+import { SAY, WORDS, RIDES, nameCut, mime, F_JUMP } from './share.js';
+import { LAST, again as anew } from './acts.js';
 import { PI, TAU, clamp, mix, norm, cross, smooth, xf } from './math.js';
 import { rel, turn } from './crowd.js';
 export const LAG = 300; // 少し前の位置を映す（ミリ秒）。届く間隔のむらを、この間に吸収する
-const SHOW = 2.8, TALK = 4.6; // しぐさと、ひとことを見せる長さ（秒）
+const ICON = 2.4, TALK = 4.6; // しぐさの印と、ひとことを見せる長さ（秒）
 
 // 来園者の席に鍵を付け、席を決めた乗り物のカメラを席に合わせる
 export function seatUp(W) {
@@ -12,7 +13,8 @@ export function seatUp(W) {
 }
 
 export class Mates {
-  constructor(root) { this.root = root; this.M = new Map(); this.W = this.PE = this.PLR = null; this.me = null; this.k = 0; this.self = null; }
+  // icon: しぐさの印を作る関数
+  constructor(root, icon) { this.root = root; this.icon = icon; this.M = new Map(); this.W = this.PE = this.PLR = null; this.me = null; this.k = 0; this.self = null; }
   get size() { return this.M.size; }
   bind(o) { this.a = o; this.W = o.W; this.PE = o.PE; this.PLR = o.PLR; for (const m of this.M.values()) { m.p = null; this.body(m); } } // 描画を組み立て直したあとも、同じ人たちを映す
   // 海の中では人の一覧が入れ替わっているので、園のほうの一覧に入れる
@@ -30,10 +32,11 @@ export class Mates {
   batch(L) { for (const s of L) { const m = this.M.get(s.id); if (m) this.put(m, s); } }
   ride(i, r) { const m = this.M.get(i); if (!m) return; m.r = r && RIDES.includes(r[0]) ? r : 0; if (m.p) { m.p.mat = null; m.p.pm = null; } this.seats(); }
   seats() { if (!this.W || !this.W.busy) return; const B = this.W.busy; B.clear(); const f = (id, s) => { const r = this.W.rides.find(q => q.id === id), k = r && r.key && r.key(s); if (k) B.add(k); }; for (const m of this.M.values()) if (m.r) f(m.r[0], m.r[1]); if (this.me && this.me.r) f(this.me.r[0], this.me.r[1]); }
-  bubble(l, e) { l.q.textContent = ''; l.q.className = ''; if (e >= SAY) l.q.textContent = WORDS[e - SAY]; else if (ACTS[e][0] === 'heart') l.q.className = 'ht'; else { l.q.hidden = true; return false; } l.q.hidden = false; l.q.style.animation = 'none'; void l.q.offsetWidth; l.q.style.animation = ''; return true; }
-  act(i, e) { const m = this.M.get(i); if (!m || m.away) return null; if (this.bubble(m.lab, e)) m.sayT = TALK; if (e < SAY && ACTS[e][0] !== 'heart') { m.act = ACTS[e][0]; m.actT = SHOW; m.t0 = 0; } else if (e === SAY || e === SAY + 1 || e === SAY + 11) { m.act = 'wave'; m.actT = SHOW; } return m; }
+  // 頭の上の吹き出し。ひとことか、しぐさの印を出す。返り値は見せる長さ（秒）
+  bubble(l, e) { const k = mime(e); l.q.textContent = ''; l.q.className = ''; if (e >= SAY) l.q.textContent = WORDS[e - SAY]; else if (k === 'heart') l.q.className = 'ht'; else { l.q.className = 'ic ' + k; l.q.append(this.icon(k)); } l.q.hidden = false; l.q.style.animation = 'none'; void l.q.offsetWidth; l.q.style.animation = ''; return e >= SAY || k === 'heart' ? TALK : ICON; }
+  act(i, e) { const m = this.M.get(i); if (!m || m.away) return null; m.sayT = this.bubble(m.lab, e); const k = mime(e); if (k) { m.act = k; m.actT = LAST[k]; anew(m.p, k); } return m; }
   // 自分のひとことも、第三者の視点では頭の上に出す
-  own(e) { if (!this.self) this.self = this.tag('me'); if (this.bubble(this.self, e)) this.selfT = TALK; }
+  own(e) { if (!this.self) this.self = this.tag('me'); this.selfT = this.bubble(this.self, e); }
 
   // now: サーバーの時刻（ミリ秒）、T: 園の時計（秒）、cam: いまのカメラ、cover: 名札を隠す
   update(dt, now, T, cam, cover) {
@@ -44,7 +47,7 @@ export class Mates {
       else { p.mat = null; m.up = null; jump = this.sample(m, t); if (!m.on) vis = false; if (jump || !was) m.ex = m.ez = 0; else { // 通信が途切れたあとの位置の飛びは、少しずつ追いつかせる
           const gx = ox - m.x, gz = oz - m.z, g = Math.hypot(gx, gz); if (g > 8 * dt + .1 && g < 12) { m.ex = gx; m.ez = gz; } const k = Math.exp(-dt * 5); m.ex *= k; m.ez *= k; if (Math.abs(m.ex) + Math.abs(m.ez) < .004) m.ex = m.ez = 0; m.sx = m.x; m.sz = m.z; m.x += m.ex; m.z += m.ez; } }
       if (R || jump || !was) { if (!R) p.pm = null; m.v = 0; } else { const v = Math.hypot(m.x - ox, m.z - oz) / Math.max(dt, .001); m.v += (Math.min(v, 9) - m.v) * Math.min(1, dt * 12); if (m.v < .03) m.v = 0; }
-      p.x = m.x; p.y = m.y; p.z = m.z; if (!R) { p.yaw = m.a; p.sp = m.v; p.run = clamp((m.v - 2.8) / 2.4); const f = p.f, pl = Math.max(mix(.232, .42, p.run) * f.pl / .232, f.hum ? .1 : mix(.2, .36, p.run)) * (m.v < .8 ? .8 : 1); p.ph += m.v * dt / pl; m.actT = Math.max(0, m.actT - dt); m.t0 = (m.t0 || 0) + dt; const on = m.actT > 0 && (m.v < .5 || m.act === 'wave'); p.pose = on ? m.act : ''; p.pt = m.t0; p.gr = clamp((p.gr || 0) + (on ? dt * 3 : -dt * 3)); if (on && !f.hum && m.act === 'bow') p.gr = 0; const dx = me.p[0] - m.x, dz = me.p[2] - m.z, d = Math.hypot(dx, dz), lk = d < 5 && !me.ride && m.v < 1 ? clamp(rel(Math.atan2(dx, dz) - m.a), -1, 1) * .8 : 0; p.look += (lk - p.look) * Math.min(1, dt * 4); p.nod += ((on && !f.hum && m.act === 'bow' ? .5 : 0) - p.nod) * Math.min(1, dt * 5); } else { m.actT = Math.max(0, m.actT - dt); p.look = Math.sin(m.t * .5 + m.i) * .4; }
+      p.x = m.x; p.y = m.y; p.z = m.z; if (!R) { p.yaw = m.a; p.sp = m.v; p.run = clamp((m.v - 2.8) / 2.4); const f = p.f, pl = Math.max(mix(.232, .42, p.run) * f.pl / .232, f.hum ? .1 : mix(.2, .36, p.run)) * (m.v < .8 ? .8 : 1); p.ph += m.v * dt / pl; m.actT = Math.max(0, m.actT - dt); p.pose = m.actT > 0 && (m.v < .5 || m.act === 'wave') ? m.act : ''; const dx = me.p[0] - m.x, dz = me.p[2] - m.z, d = Math.hypot(dx, dz), lk = d < 5 && !me.ride && m.v < 1 ? clamp(rel(Math.atan2(dx, dz) - m.a), -1, 1) * .8 : 0; p.look += (lk - p.look) * Math.min(1, dt * 4); p.nod += -p.nod * Math.min(1, dt * 5); } else { m.actT = Math.max(0, m.actT - dt); p.look = Math.sin(m.t * .5 + m.i) * .4; }
       m.sayT = Math.max(0, m.sayT - dt); if (!m.sayT && !m.lab.q.hidden) m.lab.q.hidden = true; p.hide = !vis;
       // 名札：近いほどはっきり。壁の向こうの人のものは出さない
       const H = p.f.hum ? R ? 1.62 : p.f.H + .16 : p.f.H + .1, e = m.up ? [m.x + m.up[0] * H, m.y + m.up[1] * H, m.z + m.up[2] * H] : [m.x, m.y + (vis ? H : .6), m.z]; if (j++ === chk && m.on) m.lab.see = this.sees(cam.p, e) ? 1 : 0; const far = R ? 110 : m.sayT ? 60 : 44; this.place(m.lab, e, cam, w, h, far, cover || !m.on || m.away);
