@@ -34,6 +34,9 @@ export const RIDES = ['mono', 'coaster', 'ferris', 'crsl', 'swings', 'spin', 'sh
 // 園の時計（秒）。乗り物・水面・花火の動きを全員でそろえる。6時間でひと回りする
 export const LOOP = 21600, clock = ms => (ms / 1000 + 1700) % LOOP;
 
+// 日本時間の日付（1970年からの日数）。順位を日ごとに分けるのに使う
+export const jday = ms => Math.floor((ms + 324e5) / 864e5);
+
 // みんなの園の1日：24分で朝から夜までめぐる。[始まる分, 時刻, 短い呼び名, 文の中での呼び名]
 export const DAY = 24, CHAP = [[0, 8, '朝', '朝'], [3, 12.5, '昼', '昼'], [9, 17.35, '夕', '夕方'], [13, 18.25, '宵', '宵'], [16, 20.5, '夜', '夜']];
 export const chapter = ms => { const m = ms / 6e4 % DAY; let i = CHAP.length - 1; while (i && CHAP[i][0] > m) i--; const end = i < CHAP.length - 1 ? CHAP[i + 1][0] : DAY; return { i, h: CHAP[i][1], n: CHAP[i][3], from: ms - (m - CHAP[i][0]) * 6e4, left: (end - m) * 6e4, next: CHAP[(i + 1) % CHAP.length][3] }; };

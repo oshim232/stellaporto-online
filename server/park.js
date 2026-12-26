@@ -76,8 +76,10 @@ export class Park extends DurableObject {
   // 星すくいの得点。園ごとに、その日の上位を覚えておく。名前が入るので、日付が変わったら消す
   best() { return this.top && this.top.d === day() ? this.top.l.slice(0, 5).map(q => ({ k: q.k, n: q.n, p: q.p })) : []; }
   score(p, o) {
-    if (!num(o.p, 0, 2e5) || !num(o.c, 0, 500)) return; const d = day(); if (!this.top || this.top.d !== d) this.top = { d, l: [] }; const L = this.top.l, q = { s: p.s, k: p.k, n: p.n, p: Math.round(o.p) }, j = L.findIndex(v => v.s && v.s === p.s); if (j < 0) L.push(q); else if (L[j].p < q.p) L[j] = q; L.sort((a, b) => b.p - a.p); L.length = Math.min(L.length, 10);
-    const r = L.findIndex(v => v.s === p.s) + 1; this.ctx.storage.put('top', this.top); this.tell({ t: 'star', i: p.i, p: q.p, r, top: this.best() });
+    if (!num(o.p, 0, 2e5) || !num(o.c, 0, 500)) return; const d = day(); if (!this.top || this.top.d !== d) this.top = { d, l: [] };
+    // 1人1行で、いちばん良い点だけを残す。園の中では名前が重ならないので、つなぎ直した人は名前で見分ける
+    const same = v => (v.s && v.s === p.s) || v.n === p.n, L = this.top.l, q = { s: p.s, k: p.k, n: p.n, p: Math.round(o.p) }, now = q.p; for (const v of L) if (same(v)) q.p = Math.max(q.p, v.p);
+    const l = this.top.l = [...L.filter(v => !same(v)), q].sort((a, b) => b.p - a.p).slice(0, 10), r = l.indexOf(q) + 1; this.ctx.storage.put('top', this.top); this.tell({ t: 'star', i: p.i, p: now, r, top: this.best() });
   }
   gone(ws) {
     const p = this.P.get(ws); if (!p) return; this.P.delete(ws); this.dirty.delete(ws); if (p.hi) this.tell({ t: 'out', i: p.i });
