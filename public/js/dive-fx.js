@@ -42,7 +42,7 @@ const FS_JELLY = FRAME + UTIL + SEA + `
 in vec3 vP;in vec3 vN;in vec4 vT;in vec2 vU;in vec4 vC;in vec4 vMf;in vec4 vI;uniform sampler2D uZ;out vec4 o;
 void main(){if(gl_FragCoord.z>texelFetch(uZ,ivec2(gl_FragCoord.xy),0).r)discard;vec3 N=normalize(vN),V=uCam.xyz-vP;float d=length(V);V/=d;float nv=abs(dot(N,V)),rim=pow(1.-nv,2.4),em=exp2(floor(vMf.y+.5)/255.*7.)-1.;vec3 c=vC.rgb*vC.rgb,R=reflect(-V,N);float a=mix(.10+.10*min(em,1.),.80,rim);
  vec3 k=c*mix(uAd,uAu,N.y*.5+.5)*(.8+2.*rim)+c*em*(.3+1.3*rim)+uAu*pow(sat(R.y),24.)*1.2;float T=exp(-d*uMist.x);k=mix(mist(-V),k*exp(-d*uAbs),T);o=vec4(k*a,a)*smoothstep(.2,.7,d);}`;
-// 光の粒。aK: 種類（0 にじみ 1 四つの光芒 2 泡 3 輪 4 五つ角の星）・向き・霞の受けやすさ
+// 光の粒。aK: 種類（0 にじみ 1 四つの光芒 2 泡 3 輪 4 五つ角の星 5 ふちのある、透けない星）・向き・霞の受けやすさ
 const VS_SPK = FRAME + `layout(location=0) in vec4 aP;layout(location=1) in vec4 aC;layout(location=2) in vec4 aK;uniform vec4 uP;out vec4 vC;out vec4 vK;
 void main(){vec4 q=uVP*vec4(aP.xyz,1.);gl_Position=q;float px=aP.w/max(q.w,.01)*uP.x,m=aK.x>1.5&&aK.x<3.5?1.:2.4;gl_PointSize=clamp(px,m,uP.y);float f=exp(-q.w*uP.z*aK.z);vC=vec4(aC.rgb,aC.a*min(1.,px*px/(m*m))*f);vK=aK;if(q.w<.06||vC.a<.003){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;}}`;
 const FS_SPK = UTIL + `in vec4 vC;in vec4 vK;uniform sampler2D uZ;out vec4 o;
@@ -51,6 +51,7 @@ void main(){if(gl_FragCoord.z>texelFetch(uZ,ivec2(gl_FragCoord.xy),0).r)discard;
  else if(vK.x<1.5){vec2 q=abs(p);float e=sqrt(q.x)+sqrt(q.y);a=1.3*pow(max(1.-e,1e-4),.8)+.9*exp(-r*r*26.);}
  else if(vK.x<2.5){float e=smoothstep(1.,.9,r);a=e*(.10+.9*smoothstep(.66,.97,r)*(.4+.6*sat(-p.y*.8+.45)))+.9*smoothstep(.2,.05,length(p-vec2(-.34,-.4)));b=.12*e;}
  else if(vK.x<3.5)a=smoothstep(1.,.88,r)*smoothstep(.55,.9,r);
+ else if(vK.x>4.5){float g=atan(p.x+1e-5,-p.y),R=mix(.5,.98,pow(max(.5+.5*cos(5.*g),1e-4),1.05)),e=smoothstep(R,R-.08,r);a=e*mix(.22,1.,smoothstep(R-.14,R-.24,r))*(.92+.3*exp(-r*r*7.));b=e;}
  else{float g=atan(p.x+1e-5,-p.y),R=mix(.5,.98,pow(max(.5+.5*cos(5.*g),1e-4),1.15)),e=smoothstep(R,R-.1,r);a=e*(.8+.5*exp(-r*r*5.))+.25*pow(sat(1.-r),2.);}
  a=clamp(a,0.,4.);o=vec4(k*vC.a*a,vC.a*b);}`;
 // 水中の細かなちり：目のまわりの箱の中をいつまでも漂う

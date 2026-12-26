@@ -3,16 +3,17 @@
 // 眠るとメモリーの中身は消える。必要なことは、接続ごとの控え（attachment）と storage に残しておく
 import { DurableObject } from 'cloudflare:workers';
 import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, okAct, okKind, nameFix, unpack, inBox } from '../public/js/share.js';
+import { Referee } from './duel.js';
 
 const BEAT = 100, // 位置をまとめて配る間隔（ミリ秒）
   SWEEP = 60e3, SILENT = 100e3, // 応答のない接続を片づける間隔と、待つ長さ
   SAME = 12, // 同じ回線から同時に入れる人数
-  RATE = { mv: [14, 40], tx: [4, 24] }; // [1秒に送れる数, ためておける数]
+  RATE = { mv: [14, 40], tx: [4, 24], gm: [16, 48] }; // [1秒に送れる数, ためておける数]
 const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, day = () => Math.floor((Date.now() + 324e5) / 864e5); // 日本時間の日付
 
 export class Park extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.P = new Map(); this.dirty = new Map(); this.beat = 0; this.nx = 0; this.sky = this.top = null; this.skyT = 0; this.born = Date.now();
+    super(ctx, env); this.P = new Map(); this.dirty = new Map(); this.beat = 0; this.nx = 0; this.sky = this.top = null; this.skyT = 0; this.born = Date.now(); this.duel = new Referee(this); // ミニゲームの審判
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     let cut = ''; for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment(); if (!a) continue; if (a.v !== VER) { cut = a.g; try { ws.close(4010, 'version'); } catch { } continue; } // 置き直したあとも残っている、古い版の画面とは切る
@@ -26,7 +27,7 @@ export class Park extends DurableObject {
     for (const [ws, p] of this.P) { if (sid && p.s === sid) old = [ws, p]; else if (p.ip === ip) same++; }
     if (!old && this.P.size >= CAP) return new Response(null, { status: 409 }); if (same >= SAME) return new Response(null, { status: 429 });
     const [a, b] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(b); const p = { i: old ? old[1].i : this.id(), s: sid, ip, g: name, at: Date.now(), hi: 0, k: '', n: null, r: 0, m: null, back: old && old[1].hi ? 1 : 0 };
-    if (old) { this.P.delete(old[0]); this.dirty.delete(old[0]); try { old[0].close(4001, 'moved'); } catch { } } // 同じ人のつなぎ直し
+    if (old) { this.duel.left(old[1].i); this.P.delete(old[0]); this.dirty.delete(old[0]); try { old[0].close(4001, 'moved'); } catch { } } // 同じ人のつなぎ直し
     this.P.set(b, p); this.save(b, p); const al = await this.ctx.storage.getAlarm(); if (al === null || al > Date.now() + SWEEP) await this.ctx.storage.setAlarm(Date.now() + SWEEP); return new Response(null, { status: 101, webSocket: a });
   }
   id() { const used = new Set([...this.P.values()].map(p => p.i)); for (let i = 0; i < 250; i++) { this.nx = this.nx % 250 + 1; if (!used.has(this.nx)) return this.nx; } return 251; }
@@ -43,7 +44,7 @@ export class Park extends DurableObject {
       if (!p.hi || d.byteLength !== SIZE || !this.pay(ws, p, 'mv')) return; const v = new DataView(d); if (v.getUint8(0) !== MOVE || !inBox(unpack(v, 0))) return;
       p.m = new Uint8Array(d.slice(0)); p.m[0] = p.i; this.dirty.set(ws, p); if (!this.beat) this.beat = setTimeout(() => { this.beat = 0; this.flush(); }, BEAT); return;
     }
-    if (d.length > 300 || !this.pay(ws, p, 'tx')) return; let o = null; try { o = JSON.parse(d); } catch { } if (!o || typeof o !== 'object') return;
+    if (d.length > 300 || !this.pay(ws, p, d.startsWith('{"t":"gm"') ? 'gm' : 'tx')) return; let o = null; try { o = JSON.parse(d); } catch { } if (!o || typeof o !== 'object') return;
     if (o.t === 'ck') { if (num(o.c, 0, 1e15)) this.put(ws, JSON.stringify({ t: 'ck', c: o.c, s: Date.now() })); return; }
     if (o.t === 'hi') return this.hello(ws, p, o); if (!p.hi) return;
     if (o.t === 'me') { const n = nameFix(o.n); if (okKind(o.k)) p.k = o.k; if (n) this.name(p, n); this.save(ws, p); this.tell({ t: 'me', i: p.i, k: p.k, n: p.n }); }
@@ -51,6 +52,7 @@ export class Park extends DurableObject {
     else if (o.t === 'ride') this.ride(ws, p, o);
     else if (o.t === 'sky') this.weather(p, o);
     else if (o.t === 'star') this.score(p, o);
+    else if (o.t === 'gm') this.duel.msg(p, o);
   }
   flush() {
     const L = [...this.dirty]; this.dirty.clear(); if (!L.length) return; const b = new Uint8Array(1 + L.length * SIZE); b[0] = BATCH; L.forEach(([ws, p], i) => { b.set(p.m, 1 + i * SIZE); this.save(ws, p); });
@@ -66,7 +68,7 @@ export class Park extends DurableObject {
   }
   // 乗り物。先に乗っている人がいれば動きをそろえ、空いている席へ
   ride(ws, p, o) {
-    if (!o.r) { if (!p.r) return; p.r = 0; this.save(ws, p); return this.tell({ t: 'ride', i: p.i, r: 0 }); } if (!RIDES.includes(o.r) || !num(o.h, -1e6, 1e6)) return;
+    if (!o.r) { if (!p.r) return; p.r = 0; this.save(ws, p); return this.tell({ t: 'ride', i: p.i, r: 0 }); } if (!RIDES.includes(o.r) || !num(o.h, -1e6, 1e6)) return; this.duel.left(p.i, 'ride');
     const on = [...this.P.values()].filter(q => q !== p && q.r && q.r[0] === o.r), used = new Set(on.map(q => q.r[1])); let s = 0; while (used.has(s)) s++; p.r = [o.r, s, on.length ? on[0].r[2] : o.h]; this.save(ws, p); this.tell({ t: 'ride', i: p.i, r: p.r });
   }
   // 時刻・空模様・花火。友だちだけの園でだけ変えられる
@@ -82,7 +84,7 @@ export class Park extends DurableObject {
     const l = this.top.l = [...L.filter(v => !same(v)), q].sort((a, b) => b.p - a.p).slice(0, 10), r = l.indexOf(q) + 1; this.ctx.storage.put('top', this.top); this.tell({ t: 'star', i: p.i, p: now, r, top: this.best() });
   }
   gone(ws) {
-    const p = this.P.get(ws); if (!p) return; this.P.delete(ws); this.dirty.delete(ws); if (p.hi) this.tell({ t: 'out', i: p.i });
+    const p = this.P.get(ws); if (!p) return; this.P.delete(ws); this.dirty.delete(ws); if (p.hi) { this.duel.left(p.i); this.tell({ t: 'out', i: p.i }); }
     if (this.P.size) return; const st = this.ctx.storage; if (p.g[0] !== 'f' && this.best().length) return st.setAlarm((day() + 1) * 864e5 - 324e5); // きょうの順位があるうちは残し、日付が変わるときに消す
     this.sky = this.top = null; st.deleteAlarm(); st.deleteAll(); // 友だちだけの園は、だれもいなくなったら消す
   }

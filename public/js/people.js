@@ -3,7 +3,7 @@ import { gl, Prog, tex } from './gl.js';
 import { FRAME, UTIL } from './glsl.js';
 import { decode, PS } from './cast.js';
 import { PI, TAU, clamp, mix, rng, smooth } from './math.js';
-import { ARMS, act, ease, free, swing } from './acts.js';
+import { ARMS, DUEL, act, ease, free, man, soft, swing } from './acts.js';
 
 // 骨: 0腰 1胸 2頭 3左上腕 4左前腕 5右上腕 6右前腕 7左腿 8左脛 9左足 10右腿 11右脛 12右足 13尾 14左耳など 15右耳など（左＝+x）
 export const NB = 16, ROW = 64, PALW = 128;
@@ -26,7 +26,7 @@ export function loadCast() { if (!CAST && !job) { job = { k: 0 }; job.p = pull(j
 const hold = (J, a, b, c) => { const d = (i, j) => [J[j * 3] - J[i * 3], J[j * 3 + 1] - J[i * 3 + 1], J[j * 3 + 2] - J[i * 3 + 2]], u = d(a, b), v = d(b, c); return (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (Math.hypot(...u) * Math.hypot(...v) || 1) < .86; }; // 見本で腕を曲げて物を持っている
 function prepare(f) {
   const J = new Float32Array(f.J.map(v => v * f.px)), leg = J[7 * 3 + 1], c = MASCOT[f.id], hum = !c; const F = { id: f.id, S: f.px, J, H: f.H * f.px, kid: !!f.kid, sit: !!f.sit, hum, c, par: PAR, lod: decode(f), eye: hum ? J[7] + 23 * f.px : 1.35, r: hum ? .3 : .42, bl: f.bl, bc: rgb(f.bc) };
-  if (hum) { F.A = f.kid ? .56 : .42; F.pl = 2 * leg * Math.sin(F.A) / PI * .97; F.k = clamp(leg / .85, .5, 1.1); { const d = (i, j) => Math.hypot(J[j * 3] - J[i * 3], J[j * 3 + 1] - J[i * 3 + 1], J[j * 3 + 2] - J[i * 3 + 2]); F.arm = d(5, 6) + d(6, 15); } F.hl = hold(J, 3, 4, 14); F.hr = hold(J, 5, 6, 15); F.seat = (f.kid ? .078 : .1); } else { F.par = PAR.slice(); for (const [k, v] of Object.entries(c.par || {})) F.par[k] = v; for (const [k, v] of Object.entries(c.at || {})) for (let i = 0; i < 3; i++) if (v[i] !== null) J[k * 3 + i] = v[i] * f.px; F.A = .5; F.pl = .15; F.k = .5; }
+  if (hum) { F.A = f.kid ? .56 : .42; F.pl = 2 * leg * Math.sin(F.A) / PI * .97; F.k = clamp(leg / .85, .5, 1.1); { const d = (i, j) => Math.hypot(J[j * 3] - J[i * 3], J[j * 3 + 1] - J[i * 3 + 1], J[j * 3 + 2] - J[i * 3 + 2]); F.arm = d(5, 6) + d(6, 15); } F.hl = hold(J, 3, 4, 14); F.hr = hold(J, 5, 6, 15); F.seat = (f.kid ? .078 : .1); } else { F.par = PAR.slice(); for (const [k, v] of Object.entries(c.par || {})) F.par[k] = v; for (const [k, v] of Object.entries(c.at || {})) for (let i = 0; i < 3; i++) if (v[i] !== null) J[k * 3 + i] = v[i] * f.px; F.A = .5; F.pl = .15; F.k = .5; F.ord = []; const put = i => { if (i > 0 && !F.ord.includes(i)) { put(F.par[i]); F.ord.push(i); } }; for (let i = 1; i < NB; i++) put(i); } // ord: つながる先を必ず先に決める順
   const P = F.pal = new Float32Array(PALW * 4); f.pal.forEach((p, i) => { const o = i * 16; P.set(rgb(p[0]), o); P[o + 3] = p[1]; P.set(rgb(p[2]), o + 4); P[o + 7] = p[3]; P.set(p.slice(4, 8), o + 8); P.set(rgb(p[7]), o + 12); }); return F;
 }
 
@@ -112,13 +112,13 @@ function human(st, F, out, o) {
 }
 // マスコット。st.gr: 表紙などでのあいさつの度合い 0..1、st.pose: しぐさ、st.look / st.nod: 相手のほうを見る
 function mascot(st, F, out, o) {
-  const c = F.c, s = st.s, t = st.t + st.seed * 20, h = ease(st), k = h.k * h.k * (3 - 2 * h.k), H = ARMS[F.id], A = k ? act(h.q, st.t - h.at, H) : null, g = (st.gr || 0) * (1 - k), fun = A ? Math.max(g, A.fun * k) : g, w = clamp(st.sp / 1), ph = st.ph, hop = g * Math.abs(Math.sin(t * 4.4)) * (c.hop === undefined ? .07 : c.hop) + w * Math.abs(Math.sin(ph)) * (c.leg ? .045 : .09), fy = c.fly ? c.fly + .05 * Math.sin(t * 1.15) : 0, sq = (1 + .010 * Math.sin(t * 2) + (hop ? .05 * (Math.abs(Math.sin(g > w ? t * 4.4 : ph)) - .55) * Math.max(g, w) : 0)) * (A ? 1 + (A.sq - 1) * k : 1), roll = w * Math.cos(ph) * .11 + .014 * Math.sin(t * 1.1) + g * .075 * Math.sin(t * 4.4);
+  const c = F.c, s = st.s, t = st.t + st.seed * 20, h = ease(st), k = h.k * h.k * (3 - 2 * h.k), H = ARMS[F.id], A = !k ? null : DUEL.has(h.q) ? soft(st, act(h.q, st.t - h.at, H, st.du), h.q) : act(h.q, st.t - h.at, H), g = (st.gr || 0) * (1 - k), fun = A ? Math.max(g, A.fun * k) : g, w = clamp(st.sp / 1), ph = st.ph, hop = g * Math.abs(Math.sin(t * 4.4)) * (c.hop === undefined ? .07 : c.hop) + w * Math.abs(Math.sin(ph)) * (c.leg ? .045 : .09), fy = c.fly ? c.fly + .05 * Math.sin(t * 1.15) : 0, sq = (1 + .010 * Math.sin(t * 2) + (hop ? .05 * (Math.abs(Math.sin(g > w ? t * 4.4 : ph)) - .55) * Math.max(g, w) : 0)) * (A ? 1 + (A.sq - 1) * k : 1), roll = w * Math.cos(ph) * .11 + .014 * Math.sin(t * 1.1) + g * .075 * Math.sin(t * 4.4);
   let X = st.x, Y = st.y + (F.J[1] * sq + hop + fy) * s, Z = st.z, pa = .05 * w * (1 + (st.run || 0) * 2), pr = roll, yw = st.yaw + Math.sin(ph) * .06 * w; const ga = A ? A.a * k : 0, gr = A ? A.r * k : 0;
   if (A) { // 体ごとかたむけるときは、足もとを支点にする
-    const J1 = F.J[1], ox = A.dx * k - J1 * Math.sin(gr), oz = J1 * Math.sin(ga), cy = Math.cos(yw), sy = Math.sin(yw); X += (ox * cy + oz * sy) * s; Z += (oz * cy - ox * sy) * s; Y += (A.y * k + J1 * (Math.cos(ga) * Math.cos(gr) - 1) + Math.abs(Math.sin(gr)) * .19 + Math.sin(ga) * (H.one ? .4 : .06)) * s; pa += ga; pr += gr; yw += A.w * k;
+    const J1 = F.J[1], ox = A.dx * k - J1 * Math.sin(gr), oz = J1 * Math.sin(ga) + A.dz * k, cy = Math.cos(yw), sy = Math.sin(yw); X += (ox * cy + oz * sy) * s; Z += (oz * cy - ox * sy) * s; Y += (A.y * k + J1 * (Math.cos(ga) * Math.cos(gr) - 1) + Math.abs(Math.sin(gr)) * .19 + Math.sin(ga) * (H.one ? .4 : .06)) * s; pa += ga; pr += gr; yw += A.w * k;
   }
   root(F, X, Y, Z, pa, yw, pr, s, sq);
-  for (let i = 1; i < NB; i++) {
+  for (const i of F.ord) {
     const m = c.b[i], hand = i > 2 && i < 7; let a = 0, b = 0, d = 0; if (m) { const v = Math.sin(t * m[1] + (m[2] || 0)) * (1 + fun * (m[3] || 0)) * (1 + w * .6); a = m[0][0] * v; b = m[0][1] * v; d = m[0][2] * v; const e = hand || i === (H && H.prop) ? g : fun; if (m[4] && e) { const n = m[5] ? Math.sin(t * m[5]) : 0, f = m[6]; a += e * (m[4][0] + (f ? f[0] * n : 0)); b += e * (m[4][1] + (f ? f[1] * n : 0)); d += e * (m[4][2] + (f ? f[2] * n : 0)); } }
     if (i === 1) { d -= roll * .5; if (A) a += A.ta * k; } if (i === 2) { a += (st.nod || 0) * (1 - k) - .02 * w; b += (st.look || 0) * (c.neck || .8) * (1 - k); d -= roll * .4; if (A) { a += A.ha * k; b += A.hb * k; d += A.hr * k; } }
     if (c.leg && (i === 7 || i === 9 || i === 10 || i === 12)) { const L7 = i < 10 ? 1 : -1, up = i === 7 || i === 10, whole = c.leg > 1; if (w) { const z = Math.sin(ph) * L7 * .62 * w; if (up) { if (whole) a -= z; } else a += whole ? z * .5 : -z; } if (A && (up ? whole : !whole)) { a += (A.leg + A.step * L7) * k - ga; d -= gr; } }
@@ -126,16 +126,24 @@ function mascot(st, F, out, o) {
       const side = i === 3 ? 1 : -1, D = side > 0 ? A.L : A.R, u = side > 0 ? H.L : H.R, e = k * D[3], j = i * 3; if (e) {
         rx(a, b, d, K); if (H.hold && side !== H.free) { V[0] = side * .5; V[1] = .86; V[2] = .1; swing(Q, u, V, e, H.hold); mul3(L, Q, K); joint(F, i); continue; } // 物を持っている腕は、少し上げるだけ
         let n = 0; for (let r = 0; r < 3; r++) { V[r] = D[r] - F.J[j + r] / F.S; n += V[r] * V[r]; } n = Math.sqrt(n); for (let r = 0; r < 3; r++) V[r] /= n; swing(Q, u, V, e, H.lim); mul3(L, Q, K); if (H.tip) { joint(F, i); continue; }
-        const z = clamp(n / H.n, .85, 1.38), m = Math.max(0, n - H.n * 1.38) * F.S * e, x = mix(1, z, e); for (let r = 0; r < 9; r++) L[r] *= x; joint(F, i, V[0] * m, V[1] * m, V[2] * m); continue; // 行き先まで届くように、腕を少しのばす
+        const z = clamp(n / H.n, .85, A.arm), m = Math.min(A.off, Math.max(0, n - H.n * A.arm)) * F.S * e, x = mix(1, z, e); for (let r = 0; r < 9; r++) L[r] *= x; joint(F, i, V[0] * m, V[1] * m, V[2] * m); continue; // 行き先まで届くように、腕を少しのばす
       }
     }
     bone(F, i, a, b, d); if (A && A.hide && i === H.prop) shrink(F, i, Math.max(.001, 1 - A.hide * k));
   }
   for (let i = 0; i < NB; i++) out.set(G[i], o + i * 12);
 }
+// 来園者が、向かい合って遊んでいるとき（じゃんけん、格闘など）。足首の行き先からひざを曲げ、手は肩からの行き先へのばす
+function duel(st, F, out, o) {
+  const J = F.J, s = st.s, f = free(st), h = ease(st), k = h.k * h.k * (3 - 2 * h.k), U = soft(st, man(h.q, st.t - h.at, f, !F.hl && !F.hr, st.du), h.q), ll = J[22] - J[28], c = Math.cos(st.yaw), n = Math.sin(st.yaw), br = Math.sin(st.t * 1.5 + st.seed * 9) * .5, drop = (U.y * ll - U.sit * (J[1] - .11)) * k, z = U.z * k * s;
+  root(F, st.x + z * n, st.y + (J[1] + drop) * s, st.z + z * c, U.a * k, st.yaw + U.w * k, U.r * k, s); bone(F, 1, U.ta * k + br * .008, U.tw * k, U.tr * k); bone(F, 2, U.ha * k + (st.nod || 0) * (1 - k) + br * .012, U.hb * k + (st.look || 0) * (1 - k), U.hr * k);
+  for (const d of [1, -1]) { const a = d > 0 ? 3 : 5, i = a * 3, D = d > 0 ? U.L : U.R, A = F.arm, e = D[3] * k; if ((d > 0 ? F.hl : F.hr) && !(F.hl && F.hr && d === f)) { bone(F, a, (-.10 + D[1] * .12) * e, 0, 0); bone(F, a + 1, 0, 0, 0); } else reach(F, a, d, J[i] + d * D[0] * A, J[i + 1] + D[1] * A, J[i + 2] + D[2] * A, e); } // 物を持っている腕は、持った形のまま少しだけ動かす
+  for (const d of [1, -1]) { const b = d > 0 ? 7 : 10, D = d > 0 ? U.l : U.q, L1 = J[b * 3 + 1] - J[b * 3 + 4], L2 = J[b * 3 + 4] - J[b * 3 + 7], x = d * D[0] * ll * k, y = D[1] * ll * k - L1 - L2 - drop, v = D[2] * ll * k, l = clamp(Math.hypot(x, y, v), Math.abs(L1 - L2) + .01, (L1 + L2) * .9995), p = Math.atan2(v, -y), q = Math.acos(clamp((L1 * L1 + l * l - L2 * L2) / (2 * L1 * l), -1, 1)), kn = PI - Math.acos(clamp((L1 * L1 + L2 * L2 - l * l) / (2 * L1 * L2), -1, 1)); bone(F, b, -(p + q), 0, Math.atan2(x, -y)); bone(F, b + 1, kn, 0, 0); bone(F, b + 2, p + q - kn + D[3] * k, 0, 0); }
+  G[13].set(G[0]); G[14].set(G[2]); G[15].set(G[2]); for (let i = 0; i < NB; i++) out.set(G[i], o + i * 12);
+}
 // st.mat があれば乗り物に乗っている人：原点で姿勢を作ってから、乗り物の行列で運ぶ
 export function pose(st, out, o) {
-  const f = st.f.hum ? human : mascot, m = st.mat; if (!m) return f(st, st.f, out, o); const k = [st.x, st.y, st.z, st.yaw]; st.x = st.y = st.z = st.yaw = 0; f(st, st.f, out, o); [st.x, st.y, st.z, st.yaw] = k;
+  const f = !st.f.hum ? mascot : st.h && DUEL.has(st.h.q) ? duel : human, m = st.mat; if (!m) return f(st, st.f, out, o); const k = [st.x, st.y, st.z, st.yaw]; st.x = st.y = st.z = st.yaw = 0; f(st, st.f, out, o); [st.x, st.y, st.z, st.yaw] = k;
   for (let i = 0; i < NB; i++) { const q = o + i * 12; for (let c = 0; c < 4; c++) { const a = out[q + c], b = out[q + 4 + c], d = out[q + 8 + c]; for (let r = 0; r < 3; r++) out[q + r * 4 + c] = m[r] * a + m[4 + r] * b + m[8 + r] * d + (c === 3 ? m[12 + r] : 0); } }
 }
 // マスコットの動き。b: 骨ごとに [振れ幅 xyz, 速さ, ずれ, あいさつで増す割合, あいさつの姿勢 xyz, そのときの振りの速さ, 振れ幅 xyz]
