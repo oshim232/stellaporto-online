@@ -48,6 +48,7 @@
 |---|---|
 | 置く途中で失敗する | 名前が `stellaporto-online` と違うと失敗します。`wrangler.jsonc` の `name` と同じにします |
 | 一覧にリポジトリが出ない | GitHub の設定 → Applications → 「Cloudflare Workers & Pages」→ Configure で、このリポジトリを加えます |
+| どこが悪いのか分からない | アドレスのうしろに `/check` を付けて開きます。サーバーの働きだけを、20秒ほどで順に調べます |
 | ページは開くが「ほかの人とつながっていません」と出る | 無料枠を使い切ったか、サーバーでエラーが出ています。管理画面の `stellaporto-online` で、置いた記録（Deployments）とエラーの記録（Logs）を見ます |
 
 ## 無料で使える範囲
@@ -87,6 +88,7 @@ public/            画面。組み立て作業はなく、このまま配られ�
   js/mates.js      ほかの人の動き、しぐさ、席、名札
   js/online.js     園の出入り、招待、時刻、花火、一覧
   js/main.js ほか  園の描画、乗り物、来園者
+  check.html       つながりの確認（/check で開く）
 server/index.js    接続の受付。入る園を決める
 server/park.js     1つの園（Durable Object）。位置と動作を受け取り、全員へ配る
 wrangler.jsonc     Cloudflare に置くための設定

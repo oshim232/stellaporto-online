@@ -1,0 +1,45 @@
+// つながりの確認：試し用の園に2人分の接続を作り、サーバーの働きを順に確かめる（園の描画は使わない）
+import { VER, SIZE, MOVE, BATCH, SAY, pack, unpack } from './share.js';
+const $ = id => document.getElementById(id), rest = ms => new Promise(r => setTimeout(r, ms)), ABC = 'abcdefghijkmnpqrstuvwxyz23456789';
+const code = () => [...crypto.getRandomValues(new Uint8Array(10))].map(v => ABC[v % ABC.length]).join('');
+const WHY = { 4001: '別の接続に切り替わりました', 4004: '園の名前が受け付けられませんでした', 4008: '同じ回線からの接続が多すぎます', 4009: '満員です', 4010: 'ページの版が古いようです。読み込み直してください', 4011: 'サーバーが混み合っています' };
+
+class One { // 1人分の接続
+  constructor(park, k, n, sid = code()) { this.park = park; this.k = k; this.n = n; this.sid = sid; this.box = []; this.ask = []; this.shut = 0; }
+  open() {
+    const u = new URL(`/ws/${this.park}?v=${VER}&s=${this.sid}`, location.href); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; const t = performance.now(), w = this.w = new WebSocket(u); w.binaryType = 'arraybuffer';
+    w.onopen = () => { this.ms = Math.round(performance.now() - t); this.send({ t: 'hi', k: this.k, n: this.n }); };
+    w.onmessage = e => { let o; if (typeof e.data === 'string') { try { o = JSON.parse(e.data); } catch (_) { return; } } else { const v = new DataView(e.data); if (v.getUint8(0) !== BATCH) return; o = { t: 'at', l: [] }; for (let i = 1; i + SIZE <= v.byteLength; i += SIZE) o.l.push(unpack(v, i)); } this.box.push(o); this.look(); };
+    w.onclose = e => { this.shut = e.code; this.look(); }; return this;
+  }
+  look() { this.ask = this.ask.filter(q => { const o = this.box.find(q.f); if (o) { q.ok(o); return false; } if (this.shut) { q.no(new Error(WHY[this.shut] || `接続が閉じられました（番号 ${this.shut}）`)); return false; } return true; }); }
+  // 条件に合う知らせが届くまで待つ
+  wait(f, ms = 9000) { return new Promise((ok, no) => { const q = { f, ok, no }; this.ask.push(q); setTimeout(() => { if (this.ask.includes(q)) { this.ask = this.ask.filter(x => x !== q); no(new Error('返事が届きませんでした')); } }, ms); this.look(); }); }
+  send(o) { this.w.send(JSON.stringify(o)); }
+  move(x, z) { const b = new ArrayBuffer(SIZE); pack(new DataView(b), 0, MOVE, { x, y: 0, z, a: 1, s: 1.4, f: 0, t: Math.floor(Date.now()) }); this.w.send(b); }
+  close() { try { this.w.close(1000, 'bye'); } catch (_) { } }
+}
+const must = (c, t) => { if (!c) throw new Error(t); };
+
+// [見出し, 中身, 失敗したら先へ進めないか]
+let A, B, a, b; const STEPS = [
+  ['この端末で3Dを表示できる', () => { const c = document.createElement('canvas').getContext('webgl2'); must(c, 'このブラウザーでは、園の景色を表示できません'); const e = c.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); }],
+  ['サーバーにつながる', async () => { const park = 'f-' + code(); A = new One(park, 'm01', [0, 0]).open(); B = new One(park, 'p03', [3, 1]); a = await A.wait(o => o.t === 'hi', 15000); must(a.g === park && a.l.length === 0, '違う園に入りました'); return `${A.ms}ミリ秒`; }, 1],
+  ['2人目が入ると、知らせが届く', async () => { B.open(); b = await B.wait(o => o.t === 'hi', 15000); must(b.l.length === 1 && b.l[0].i === a.i, '1人目が見えません'); await A.wait(o => o.t === 'in' && o.p.i === b.i); }, 1],
+  ['歩いた位置が、もう1人に届く', async () => { const t = performance.now(); B.move(12.34, 45.6); const o = await A.wait(o => o.t === 'at' && o.l.some(m => m.id === b.i)), m = o.l.find(m => m.id === b.i); must(Math.abs(m.x - 12.34) < .02 && Math.abs(m.z - 45.6) < .02, '位置がずれています'); return `${Math.round(performance.now() - t)}ミリ秒`; }],
+  ['しぐさとひとことが届く', async () => { A.send({ t: 'do', e: 0 }); B.send({ t: 'do', e: SAY }); await B.wait(o => o.t === 'do' && o.i === a.i && o.e === 0); await A.wait(o => o.t === 'do' && o.i === b.i && o.e === SAY); }],
+  ['同じ乗り物で、席が分かれる', async () => { A.send({ t: 'ride', r: 'ferris', h: 1.5 }); const p = await B.wait(o => o.t === 'ride' && o.i === a.i && o.r); B.send({ t: 'ride', r: 'ferris', h: 9 }); const q = await A.wait(o => o.t === 'ride' && o.i === b.i && o.r); must(p.r[1] !== q.r[1] && p.r[2] === q.r[2], '席か動きがそろいません'); }],
+  ['時刻を変えると、2人ともそろう', async () => { A.send({ t: 'sky', h: 20.5, w: 'sun', f: 1 }); await A.wait(o => o.t === 'sky' && o.h === 20.5); await B.wait(o => o.t === 'sky' && o.h === 20.5); }],
+  ['園の時計が合う', async () => { const t = performance.now(); A.send({ t: 'ck', c: 7 }); const o = await A.wait(o => o.t === 'ck' && o.c === 7), r = performance.now() - t, d = Math.round((o.s + r / 2 - Date.now()) / 100) / 10; return `往復${Math.round(r)}ミリ秒、端末との差${Math.abs(d)}秒`; }],
+  ['つなぎ直しても同じ人のまま', async () => { const o = B; B = new One(A.park, 'p03', [3, 1], o.sid).open(); const n = await B.wait(o => o.t === 'hi', 15000); must(n.i === b.i, '別の人として入りました'); must(n.l.length === 1 && n.l[0].r && n.l[0].r[0] === 'ferris', '1人目の様子が消えています'); must(n.sky && n.sky.h === 20.5, '時刻が元に戻りました'); await o.wait(() => false, 6000).catch(() => { }); must(o.shut === 4001, '前の接続が残っています'); }],
+  ['しばらく休んだあとも届く', async () => { await rest(15000); const n = A.box.length; B.send({ t: 'do', e: 2 }); await A.wait((o) => o.t === 'do' && o.i === b.i && o.e === 2); must(A.box.length > n, '届いていません'); const c = new One(A.park, 'a07', [5, 5]).open(), h = await c.wait(o => o.t === 'hi', 15000); c.close(); must(h.l.length === 2 && h.l.some(p => p.r && p.r[0] === 'ferris'), '園の様子が消えています'); return '15秒休んだあとも、園の様子が残っていました'; }],
+  ['帰ると、知らせが届く', async () => { B.close(); await A.wait(o => o.t === 'out' && o.i === b.i); }],
+];
+const SAID = { wait: '順番待ち', run: '調べています', ok: 'できました', ng: 'できません', no: '調べていません' };
+async function run() {
+  const L = $('list'), S = $('sum'); $('again').disabled = true; S.textContent = '調べています。20秒ほどかかります。'; delete S.dataset.s; L.textContent = '';
+  const R = STEPS.map(([t]) => { const e = document.createElement('li'), h = document.createElement('b'), s = document.createElement('span'), d = document.createElement('small'); h.textContent = t; d.hidden = true; e.append(h, s, d); L.append(e); const set = (k, x) => { e.dataset.s = k; s.textContent = SAID[k]; d.hidden = !x; d.textContent = x || ''; }; set('wait'); return set; });
+  let bad = 0, stop = false, eye = true; for (const [i, [, f, key]] of STEPS.entries()) { if (stop) { R[i]('no'); continue; } R[i]('run'); try { R[i]('ok', await f()); } catch (e) { if (i) bad++; else eye = false; if (key) stop = true; R[i]('ng', e.message); } }
+  for (const q of [A, B]) if (q) q.close(); S.dataset.s = bad ? 'ng' : 'ok'; S.textContent = bad ? 'サーバーとのつながりに、うまくいかない所があります。この画面の画像を残しておくと、原因を調べやすくなります。' : eye ? 'すべてできました。この端末で、同時プレイができます。' : 'サーバーの働きは、すべて正常です。この端末では3Dの景色を表示できないので、別の端末で遊んでください。'; $('again').disabled = false;
+}
+$('again').onclick = run; run();
