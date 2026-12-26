@@ -22,9 +22,9 @@ class One { // 1人分の接続
 const must = (c, t) => { if (!c) throw new Error(t); };
 
 // [見出し, 中身, 失敗したら先へ進めないか]
-let A, B, a, b; const STEPS = [
+let A, B, a, b, line = false; const STEPS = [
   ['この端末で3Dを表示できる', () => { const c = document.createElement('canvas').getContext('webgl2'); must(c, 'このブラウザーでは、園の景色を表示できません'); const e = c.getExtension('WEBGL_lose_context'); if (e) e.loseContext(); }],
-  ['サーバーにつながる', async () => { const park = 'f-' + code(); A = new One(park, 'm01', [0, 0]).open(); B = new One(park, 'p03', [3, 1]); a = await A.wait(o => o.t === 'hi', 15000); must(a.g === park && a.l.length === 0, '違う園に入りました'); return `${A.ms}ミリ秒`; }, 1],
+  ['サーバーにつながる', async () => { const park = 'f-' + code(); A = new One(park, 'm01', [0, 0]).open(); B = new One(park, 'p03', [3, 1]); try { a = await A.wait(o => o.t === 'hi', 15000); } catch (e) { const r = await fetch('/ws/test').then(r => r.json()).catch(() => null); if (!r || !r.ok) throw r ? new Error(`サーバーの中で問題が起きています（${r.done.join('・') || '入園前'}まで成功、${r.error}）`) : e; line = true; throw new Error('サーバーは正常に動いています。いまの回線が、同時プレイの通信（WebSocket）を通していないようです'); } must(a.g === park && a.l.length === 0, '違う園に入りました'); return `${A.ms}ミリ秒`; }, 1],
   ['2人目が入ると、知らせが届く', async () => { B.open(); b = await B.wait(o => o.t === 'hi', 15000); must(b.l.length === 1 && b.l[0].i === a.i, '1人目が見えません'); await A.wait(o => o.t === 'in' && o.p.i === b.i); }, 1],
   ['歩いた位置が、もう1人に届く', async () => { const t = performance.now(); B.move(12.34, 45.6); const o = await A.wait(o => o.t === 'at' && o.l.some(m => m.id === b.i)), m = o.l.find(m => m.id === b.i); must(Math.abs(m.x - 12.34) < .02 && Math.abs(m.z - 45.6) < .02, '位置がずれています'); return `${Math.round(performance.now() - t)}ミリ秒`; }],
   ['しぐさとひとことが届く', async () => { A.send({ t: 'do', e: 0 }); B.send({ t: 'do', e: SAY }); await B.wait(o => o.t === 'do' && o.i === a.i && o.e === 0); await A.wait(o => o.t === 'do' && o.i === b.i && o.e === SAY); }],
@@ -37,9 +37,9 @@ let A, B, a, b; const STEPS = [
 ];
 const SAID = { wait: '順番待ち', run: '調べています', ok: 'できました', ng: 'できません', no: '調べていません' };
 async function run() {
-  const L = $('list'), S = $('sum'); $('again').disabled = true; S.textContent = '調べています。20秒ほどかかります。'; delete S.dataset.s; L.textContent = '';
+  const L = $('list'), S = $('sum'); line = false; $('again').disabled = true; S.textContent = '調べています。20秒ほどかかります。'; delete S.dataset.s; L.textContent = '';
   const R = STEPS.map(([t]) => { const e = document.createElement('li'), h = document.createElement('b'), s = document.createElement('span'), d = document.createElement('small'); h.textContent = t; d.hidden = true; e.append(h, s, d); L.append(e); const set = (k, x) => { e.dataset.s = k; s.textContent = SAID[k]; d.hidden = !x; d.textContent = x || ''; }; set('wait'); return set; });
   let bad = 0, stop = false, eye = true; for (const [i, [, f, key]] of STEPS.entries()) { if (stop) { R[i]('no'); continue; } R[i]('run'); try { R[i]('ok', await f()); } catch (e) { if (i) bad++; else eye = false; if (key) stop = true; R[i]('ng', e.message); } }
-  for (const q of [A, B]) if (q) q.close(); S.dataset.s = bad ? 'ng' : 'ok'; S.textContent = bad ? 'サーバーとのつながりに、うまくいかない所があります。この画面の画像を残しておくと、原因を調べやすくなります。' : eye ? 'すべてできました。この端末で、同時プレイができます。' : 'サーバーの働きは、すべて正常です。この端末では3Dの景色を表示できないので、別の端末で遊んでください。'; $('again').disabled = false;
+  for (const q of [A, B]) if (q) q.close(); S.dataset.s = bad ? 'ng' : 'ok'; S.textContent = line ? 'サーバーは正常です。いまの回線では、ほかの人とつながれません。携帯の回線や、別の Wi-Fi で試してください。' : bad ? 'サーバーとのつながりに、うまくいかない所があります。この画面の画像を残しておくと、原因を調べやすくなります。' : eye ? 'すべてできました。この端末で、同時プレイができます。' : 'サーバーの働きは、すべて正常です。この端末では3Dの景色を表示できないので、別の端末で遊んでください。'; $('again').disabled = false;
 }
 $('again').onclick = run; run();

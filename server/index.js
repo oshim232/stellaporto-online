@@ -1,5 +1,5 @@
 // 入口。/ws/ への接続だけをここで受け、入る園を決めてつなぐ。画面のファイルは Cloudflare がそのまま配る
-import { okPark, PUBLIC, VER } from '../public/js/share.js';
+import { okPark, PUBLIC, VER, MOVE, SIZE, pack } from '../public/js/share.js';
 export { Park } from './park.js';
 
 // つなげない理由を番号で伝えて閉じる（ブラウザーには、つながる前の失敗の理由が見えないため）
@@ -11,10 +11,28 @@ async function mark(req) {
   return [...h.slice(0, 6)].map(v => v.toString(16).padStart(2, '0')).join('');
 }
 
+// 自己点検（/ws/test）。サーバーの中から試し用の園に2人分の接続を作り、ひと通り動かす。
+// つながらないときに、サーバーの問題か、使っている回線が WebSocket を通さないのかを見分けるために使う
+async function test(env) {
+  const ABC = 'abcdefghijkmnpqrstuvwxyz23456789', name = 'f-' + [...crypto.getRandomValues(new Uint8Array(10))].map(v => ABC[v % ABC.length]).join(''), park = env.PARK.get(env.PARK.idFromName(name), { locationHint: 'apac' }), t = Date.now(), done = [], all = [];
+  const join = async (s, k, n) => {
+    const r = await park.fetch('https://park/' + name + '?s=' + s, { headers: { Upgrade: 'websocket', 'x-visitor': 'test' } }), w = r.webSocket; if (!w) throw new Error('接続 ' + r.status); const box = [], ask = []; w.binaryType = 'arraybuffer';
+    w.addEventListener('message', e => { const o = typeof e.data === 'string' ? JSON.parse(e.data) : { t: 'at', n: e.data.byteLength }; box.push(o); for (const f of [...ask]) f(o); }); w.accept(); const tx = o => w.send(o instanceof ArrayBuffer ? o : JSON.stringify(o));
+    const wait = f => box.find(f) || new Promise((ok, no) => { const T = setTimeout(() => no(new Error('返事なし')), 5000); ask.push(o => { if (f(o)) { clearTimeout(T); ok(o); } }); }); const me = { w, tx, wait }; all.push(me); tx({ t: 'hi', k, n }); me.i = (await wait(o => o.t === 'hi')).i; return me;
+  };
+  try {
+    const a = await join('testa', 'm01', [0, 0]); done.push('入園'); const b = await join('testb', 'p03', [3, 1]); await a.wait(o => o.t === 'in' && o.p.i === b.i); done.push('2人目');
+    const m = new ArrayBuffer(SIZE); pack(new DataView(m), 0, MOVE, { x: 1, y: 0, z: 2, a: 0, s: 1, f: 0, t: 0 }); b.tx(m); await a.wait(o => o.t === 'at' && o.n === SIZE + 1); done.push('位置');
+    a.tx({ t: 'do', e: 0 }); await b.wait(o => o.t === 'do' && o.i === a.i); done.push('しぐさ'); a.tx({ t: 'ride', r: 'ferris', h: 1 }); b.tx({ t: 'ride', r: 'ferris', h: 2 }); const p = await b.wait(o => o.t === 'ride' && o.i === a.i), q = await a.wait(o => o.t === 'ride' && o.i === b.i); if (p.r[1] === q.r[1]) throw new Error('席が重なる'); done.push('乗り物');
+    a.tx({ t: 'sky', h: 20.5, w: 'sun', f: 1 }); await b.wait(o => o.t === 'sky' && o.h === 20.5); done.push('時刻'); b.w.close(1000, 'bye'); await a.wait(o => o.t === 'out' && o.i === b.i); done.push('退園'); return { ok: true, done, ms: Date.now() - t };
+  } catch (e) { console.error('test', e); return { ok: false, done, error: String(e && e.message || e).slice(0, 200) }; } finally { for (const q of all) try { q.w.close(1000, 'bye'); } catch { } }
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url), want = u.pathname.startsWith('/ws/') ? u.pathname.slice(4) : null;
     if (want === null) return new Response('ページが見つかりません', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (want === 'test' && req.method === 'GET') return Response.json(await test(env), { headers: { 'cache-control': 'no-store' } });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket でつないでください', { status: 426, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     // ほかのサイトに置かれたページからは使わせない
     let from = ''; try { from = new URL(req.headers.get('Origin') || '').host; } catch { } if (from !== u.host) return new Response(null, { status: 403 });
