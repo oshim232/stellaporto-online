@@ -1,5 +1,5 @@
 // 画面とサーバーの両方が使う決まりごと：名前とひとこと、送り合うデータの形、上限
-export const VER = 3;
+export const VER = 4;
 
 // 名前は、好きな文字で NAME 字まで。ほかの人の画面をくずす、見えない文字・改行・重ねすぎた記号だけを取りのぞく
 export const NAME = 14;
@@ -21,6 +21,11 @@ export const okAct = e => Number.isInteger(e) && ((e >= 0 && e < ACTS.length) ||
 
 // 姿：キャラクター m01〜16、来園者 p・s・a 01〜16
 export const okKind = k => typeof k === 'string' && /^[mpsa](0[1-9]|1[0-6])$/.test(k);
+
+// ポップコーン。入れ物の形 TUBS 種類、味 TASTES 種類、1杯で食べられる回数 FULL。首から下げている物は [形, 味, 残り]（なければ 0）
+// 知らせ pop の e は、ATE ひとくち食べた・GOT 買った（ほかは 0）
+export const TUBS = 8, TASTES = 10, FULL = 15, ATE = 1, GOT = 2;
+export const okTub = v => v === 0 || (Array.isArray(v) && v.length === 3 && [TUBS, TASTES, FULL + 1].every((m, i) => Number.isInteger(v[i]) && v[i] >= 0 && v[i] < m));
 
 // 園の分け方。みんなの園は v1〜v8 を順に埋める。友だちだけの園は f- と合い言葉（招待リンクに入る）
 export const CAP = 24, PUBLIC = 8;

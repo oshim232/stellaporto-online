@@ -17,7 +17,7 @@ export class Online {
   constructor(a) {
     this.a = a; this.mode = 'solo'; this.sky = null; this.top = []; this.topD = 0; this.topG = ''; this.nick = ''; this.skip = new Set(); this.gone = new Map(); this.skT = 0; this.seed = 0; this.res = null; this.ch = -1; this.ui = false; this.wait = null;
     const n = a.mem.get('name'); this.name = nameFix(Array.isArray(n) ? (HEAD[n[0]] || '') + (TAIL[n[1]] || '') : n) || nameAuto(); if (this.name !== n) a.mem.set('name', this.name); const h = location.hash.slice(1); this.inv = okPark(h) ? h : '';
-    this.mates = new Mates($('tags'), k => svg(ICON[k])); this.net = new Net({ state: (s, w) => this.state(s, w), hello: o => this.hello(o), msg: o => this.msg(o), batch: L => this.mates.batch(L) }, () => ({ k: a.opt.who, n: this.name })); this.duel = new Duels(this); this.mates.duel = this.duel;
+    this.mates = new Mates($('tags'), k => svg(ICON[k])); this.net = new Net({ state: (s, w) => this.state(s, w), hello: o => this.hello(o), msg: o => this.msg(o), batch: L => this.mates.batch(L) }, () => ({ k: a.opt.who, n: this.name, c: this.pop ? this.pop.worn : 0 })); this.duel = new Duels(this); this.mates.duel = this.duel;
     addEventListener('hashchange', () => { const p = location.hash.slice(1); if (okPark(p) && p !== this.net.g) { this.inv = p; if (this.a.playing) this.go(p); else this.titleUI(); } });
   }
   get on() { return this.net.state === 'on'; } get live() { return this.mode !== 'solo' && this.net.off !== null; }
@@ -46,6 +46,7 @@ export class Online {
     if (o.t === 'in') { const m = this.enter(o.p, o.q), g = this.gone.get(this.id(o.p)); this.gone.delete(this.id(o.p)); if (g) clearTimeout(g); else if (!o.q && !m.away) { this.feed(`${m.cut}さんが|来ました`, m.k); this.a.snd.tick(2); this.a.snd.pip(1320, .12, .3, .05, 'triangle', 1.002); } }
     else if (o.t === 'out') { this.duel.left(o.i); const m = M.drop(o.i); if (m && !m.away) { const k = this.id(m); this.gone.set(k, setTimeout(() => { this.gone.delete(k); this.feed(`${m.cut}さんが|帰りました`, m.k); }, 6000)); } }
     else if (o.t === 'me') { if (o.i === me) this.nick = o.n; else { const m = M.M.get(o.i); if (m) this.enter({ i: o.i, k: o.k, n: o.n, r: m.r }, true); } }
+    else if (o.t === 'pop') this.pop.seen(o);
     else if (o.t === 'do') { const m = M.act(o.i, o.e); if (m && m.on) { const p = this.a.PLR.eye || this.a.PLR.p, d = Math.hypot(m.x - p[0], m.z - p[2]); if (d < 40) { this.a.snd.pip(o.e >= SAY ? 980 : 1240, 0, .14, .06 * (1 - d / 48), 'triangle', 1.2); this.a.snd.act(mime(o.e), 1 - d / 44); } } }
     else if (o.t === 'ride') { if (o.i === me) { M.me = { r: o.r }; M.seats(); if (o.r) { this.res = o.r; this.seat(); } } else { M.ride(o.i, o.r); if (o.r) this.phase(o.r); } }
     else if (o.t === 'sky') { const w = this.sky; this.sky = { h: o.h, w: o.w, f: o.f, at: o.at }; const m = M.M.get(o.i); if (m && w && w.h !== o.h) this.feed(`${m.cut}さんが|時刻を|変えました`, m.k); this.light(false); if (this.a.sheet === 'tm') this.a.timeUI(); }

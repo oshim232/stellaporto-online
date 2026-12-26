@@ -1,11 +1,13 @@
 // しぐさ：長さ（秒）と、キャラクター16体の体・腕の動かし方。
 // 腕の短い体でも見分けがつくよう、体ごとの動き（跳ねる・かたむく・回る）と、空いている腕の動きを組み合わせる
 import { PI, TAU, clamp, mix, smooth } from './math.js';
-export const LAST = { wave: 3, cheer: 3.2, clap: 3.2, bow: 2.7, point: 3, photo: 3.4, dance: 6.6, heart: 2.6 };
+export const LAST = { wave: 3, cheer: 3.2, clap: 3.2, bow: 2.7, point: 3, photo: 3.4, dance: 6.6, heart: 2.6, eat: 2.4 };
+// ポップコーンをひとくち食べる進み具合（続けて食べるときは、同じ長さでくり返す）。k 手をのばす度合い、m 入れ物（0）から口（1）へ、dig 中をさぐる、has 1つぶを持っている、chew もぐもぐする
+export const bite = T => { T %= LAST.eat; const on = (a, b) => T > a && T < b; return { T, k: smooth(0, .34, T) * (1 - smooth(1.24, 1.72, T)), m: smooth(.62, .98, T), dig: on(.34, .62) ? Math.sin((T - .34) / .28 * PI) : 0, has: on(.5, 1.12), chew: smooth(1.05, 1.2, T) * (1 - smooth(2.05, 2.35, T)) }; };
 
 // free: 空いている腕（1 左＝+x、-1 右）。手をふる・指さすのに使う  hold: 物を持っている腕を上げてよい角度（ない体は両手とも空く）
 // L R: 休んでいるときの腕の向き  n: 腕の長さ  hw cy: 顔の横に手を出す位置（半幅・高さ）  gy zf: 胸の前に手を出す位置（高さ・前）  cx: 顔の中心のずれ（どれも見本の px）
-// tip: のばせない短いひれ  lim: 腕を曲げてよい角度  prop: 両手を使うあいだ、しまっておく持ち物の骨  deep: おじぎの深さ  one: 胴がひと続きで、曲げずに傾ける体  lay: あおむけに転んだとき、床に着くように上げる高さ(m)
+// solo: 食べるとき、もう片方の手をそえない  tip: のばせない短いひれ  lim: 腕を曲げてよい角度  prop: 両手を使うあいだ、しまっておく持ち物の骨  deep: おじぎの深さ  one: 胴がひと続きで、曲げずに傾ける体  lay: あおむけに転んだとき、床に着くように上げる高さ(m)
 export const ARMS = {
   m01: { free: -1, lay: .11, prop: 8, L: [-.22, -.38, .90], R: [.22, -.42, .88], n: 76, hw: 108, cy: 158, gy: 104, zf: 82 },
   m02: { free: -1, lay: .17, L: [-.21, -.48, .85], R: [.33, -.46, .82], n: 59, hw: 102, cy: 150, gy: 104, zf: 88 },
@@ -19,7 +21,7 @@ export const ARMS = {
   m10: { free: -1, lay: .17, L: [.31, .42, .86], R: [-.12, -.88, .45], hold: .45, n: 59, hw: 106, cy: 156, gy: 100, zf: 92 },
   m11: { free: -1, lay: .19, L: [.63, -.10, .77], R: [-.15, -.80, .58], hold: .7, n: 47, hw: 108, cy: 156, gy: 100, zf: 78 },
   m12: { free: -1, lay: -.02, L: [.35, -.93, .09], R: [-.34, -.93, .09], lim: 2.2, n: 80, tip: 1, hw: 134, cy: 150, gy: 96, zf: 60 },
-  m13: { free: 1, lay: .35, L: [.28, -.61, .74], R: [.33, -.44, .84], n: 47, hw: 92, cy: 134, gy: 74, zf: 104, cx: 42, deep: .8 },
+  m13: { free: 1, solo: 1, lay: .35, L: [.28, -.61, .74], R: [.33, -.44, .84], n: 47, hw: 92, cy: 134, gy: 74, zf: 104, cx: 42, deep: .8 },
   m14: { free: -1, lay: -.05, L: [.21, -.20, .96], R: [.29, -.25, .93], hold: .35, n: 51, hw: 112, cy: 164, gy: 108, zf: 88 },
   m15: { free: -1, lay: .06, L: [.30, .16, .94], R: [.75, -.19, .64], hold: 1, n: 107, hw: 132, cy: 140, gy: 84, zf: 122 },
   m16: { free: -1, lay: .06, L: [-.33, -.15, .93], R: [.33, -.16, .93], n: 60, hw: 104, cy: 164, gy: 104, zf: 134 },
@@ -27,7 +29,7 @@ export const ARMS = {
 
 // 1コマぶんの動き。y: 高さ(m) dx dz: 横・前へのずれ sq: のびちぢみ a r w: 体の前後・左右・回り ta: 胸 ha hb hr: 頭 leg step: 足 hide: 持ち物をしまう度合い fun: 耳やしっぽの弾み arm off: 腕をのばしてよい倍率と、それでも届かないとき前へずらしてよい長さ(px)
 // L R: 手先の行き先 x y z(px) と、その効き具合
-const M = { y: 0, dx: 0, dz: 0, sq: 1, a: 0, r: 0, w: 0, ta: 0, ha: 0, hb: 0, hr: 0, leg: 0, step: 0, hide: 0, fun: 0, arm: 1.38, off: 1e3, L: [0, 0, 0, 0], R: [0, 0, 0, 0] };
+const NONE = {}, M = { y: 0, dx: 0, dz: 0, sq: 1, a: 0, r: 0, w: 0, ta: 0, ha: 0, hb: 0, hr: 0, leg: 0, step: 0, hide: 0, fun: 0, arm: 1.38, off: 1e3, L: [0, 0, 0, 0], R: [0, 0, 0, 0] };
 const hand = (c, side, x, y, z) => { const A = side > 0 ? M.L : M.R; A[0] = (c.cx || 0) + side * x; A[1] = y; A[2] = z; A[3] = 1; }, both = f => { f(1); f(-1); };
 const bump = (T, at, w) => { const x = (T - at) / w; return Math.exp(-x * x); };
 export function act(q, T, c, du) {
@@ -49,6 +51,11 @@ export function act(q, T, c, du) {
     both(d => { const u = mix(.5 + .5 * Math.sin(b + (d > 0 ? 0 : PI)), 1, p); hand(c, d, hw + 22 - 10 * u, mix(gy - 4, cy + 44, u), 50); }); M.ha = -.1 * p; M.hide = 1; M.fun = 1;
   } else if (q === 'up') { both(s => hand(c, s, hw + 8 + 6 * Math.sin(T * 6), cy + 46, 44)); // 乗り物で両手を上げる
   } else if (q === 'heart') { const s = Math.sin(T * 5.4), o = smooth(.5, .8, T) - smooth(1.9, 2.2, T); both(d => c.tip ? hand(c, d, hw, cy + 10 * s, zf + 20) : hand(c, d, 14 + 20 * o, gy + 16 + 14 * o, zf + 6 + 26 * o)); M.r = .11 * s; M.hr = -.08 * s; M.y = .05 * Math.abs(Math.sin(T * 5.4)); M.hide = 1; M.fun = 1; }
+  else if (q === 'eat') { // B: 首から下げた入れ物と口の位置（px）。空いている手でつまんで口へ運び、もう片方の手は入れ物にそえる。腕の短いものは、ほうり上げて口で受ける
+    const B = du || NONE, b = bite(T), up = B.top || gy, z = B.z || zf, w = Math.sin(T * 13) * b.chew, set = (s, x, y, d, k) => { const A = s > 0 ? M.L : M.R; A[0] = x; A[1] = y; A[2] = d; A[3] = k; }; M.off = 40; M.hide = 1; M.fun = .4 * b.chew; M.sq = 1 + .028 * w - .05 * bump(T % LAST.eat, 1.12, .07); M.hr = .035 * Math.sin(T * 6.5) * b.chew; M.ha = -.07 * bump(T % LAST.eat, 1.08, .16) + .05 * b.dig;
+    if (c.tip) { const f2 = bump(T % LAST.eat, .52, .12); both(s => hand(c, s, hw + 8, gy - 20 + 62 * f2, zf)); M.ha = -.24 * bump(T % LAST.eat, .92, .24) + .1 * f2; M.y = .05 * bump(T % LAST.eat, 1.12, .1); }
+    else { set(f, mix((B.x || 0) + f * 7, (c.cx || 0) + f * 13, b.m), mix(up + 7 - 9 * b.dig, (B.my || cy) - 6, b.m), mix(z + 2, (B.mz || zf) + 7, b.m), b.k); if (c.solo) { M.arm = .95; M.off = 90; } else if (!c.hold) set(-f, (B.x || 0) - f * (B.r || 28), up - (B.h || 40) * .5, z + 4, .9); }
+  }
   else if (DUEL.has(q)) face2(q, T, c, du || NIL);
   return M;
 }

@@ -1,5 +1,5 @@
 // つながりの確認：試し用の園に2人分の接続を作り、サーバーの働きを順に確かめる（園の描画は使わない）
-import { VER, SIZE, MOVE, BATCH, SAY, pack, unpack } from './share.js';
+import { VER, SIZE, MOVE, BATCH, SAY, ATE, GOT, pack, unpack } from './share.js';
 const $ = id => document.getElementById(id), rest = ms => new Promise(r => setTimeout(r, ms)), ABC = 'abcdefghijkmnpqrstuvwxyz23456789';
 const code = () => [...crypto.getRandomValues(new Uint8Array(10))].map(v => ABC[v % ABC.length]).join('');
 const WHY = { 4001: '別の接続に切り替わりました', 4004: '園の名前が受け付けられませんでした', 4008: '同じ回線からの接続が多すぎます', 4009: '満員です', 4010: 'ページの版が古いようです。読み込み直してください', 4011: 'サーバーが混み合っています' };
@@ -28,6 +28,7 @@ let A, B, a, b, line = false; const STEPS = [
   ['2人目が入ると、知らせが届く', async () => { B.open(); b = await B.wait(o => o.t === 'hi', 15000); must(b.l.length === 1 && b.l[0].i === a.i, '1人目が見えません'); await A.wait(o => o.t === 'in' && o.p.i === b.i); }, 1],
   ['歩いた位置が、もう1人に届く', async () => { const t = performance.now(); B.move(12.34, 45.6); const o = await A.wait(o => o.t === 'at' && o.l.some(m => m.id === b.i)), m = o.l.find(m => m.id === b.i); must(Math.abs(m.x - 12.34) < .02 && Math.abs(m.z - 45.6) < .02, '位置がずれています'); return `${Math.round(performance.now() - t)}ミリ秒`; }],
   ['しぐさとひとことが届く', async () => { A.send({ t: 'do', e: 0 }); B.send({ t: 'do', e: SAY }); await B.wait(o => o.t === 'do' && o.i === a.i && o.e === 0); await A.wait(o => o.t === 'do' && o.i === b.i && o.e === SAY); }],
+  ['買ったポップコーンが、もう1人にも見える', async () => { A.send({ t: 'pop', b: [2, 4, 15], e: GOT }); const o = await B.wait(o => o.t === 'pop' && o.i === a.i); must(o.b.join() === '2,4,15' && o.e === GOT, '中身が違います'); A.send({ t: 'pop', b: [2, 4, 14], e: ATE }); await B.wait(o => o.t === 'pop' && o.i === a.i && o.e === ATE && o.b[2] === 14); }],
   ['ミニゲームの結果が、2人ともそろう', async () => {
     const gm = q => o => o.t === 'gm' && o.q === q; A.move(11, 45.6); await B.wait(o => o.t === 'at' && o.l.some(m => m.id === a.i)); A.send({ t: 'gm', q: 'ask', i: b.i, g: 'rps' }); await B.wait(gm('ask')); B.send({ t: 'gm', q: 'ans', i: a.i, y: 1, s: [11.7, 0, 45.6, 1.57, 2] }); const r = await A.wait(gm('rd')); await B.wait(gm('rd')); A.send({ t: 'gm', q: 'pick', n: r.n, v: 0 }); B.send({ t: 'gm', q: 'pick', n: r.n, v: 1 });
     const p = await A.wait(gm('pon')), q = await B.wait(gm('pon')); must(p.w === 0 && q.w === 0 && p.v.join() === q.v.join(), '勝ち負けがそろいません'); A.send({ t: 'gm', q: 'bye' }); await B.wait(gm('over'));
@@ -35,7 +36,7 @@ let A, B, a, b, line = false; const STEPS = [
   ['同じ乗り物で、席が分かれる', async () => { A.send({ t: 'ride', r: 'ferris', h: 1.5 }); const p = await B.wait(o => o.t === 'ride' && o.i === a.i && o.r); B.send({ t: 'ride', r: 'ferris', h: 9 }); const q = await A.wait(o => o.t === 'ride' && o.i === b.i && o.r); must(p.r[1] !== q.r[1] && p.r[2] === q.r[2], '席か動きがそろいません'); }],
   ['時刻を変えると、2人ともそろう', async () => { A.send({ t: 'sky', h: 20.5, w: 'sun', f: 1 }); await A.wait(o => o.t === 'sky' && o.h === 20.5); await B.wait(o => o.t === 'sky' && o.h === 20.5); }],
   ['園の時計が合う', async () => { const t = performance.now(); A.send({ t: 'ck', c: 7 }); const o = await A.wait(o => o.t === 'ck' && o.c === 7), r = performance.now() - t, d = Math.round((o.s + r / 2 - Date.now()) / 100) / 10; return `往復${Math.round(r)}ミリ秒、端末との差${Math.abs(d)}秒`; }],
-  ['つなぎ直しても同じ人のまま', async () => { const o = B; B = new One(A.park, 'p03', 'ためし', o.sid).open(); const n = await B.wait(o => o.t === 'hi', 15000); must(n.i === b.i, '別の人として入りました'); must(n.l.length === 1 && n.l[0].r && n.l[0].r[0] === 'ferris', '1人目の様子が消えています'); must(n.sky && n.sky.h === 20.5, '時刻が元に戻りました'); await o.wait(() => false, 6000).catch(() => { }); must(o.shut === 4001, '前の接続が残っています'); }],
+  ['つなぎ直しても同じ人のまま', async () => { const o = B; B = new One(A.park, 'p03', 'ためし', o.sid).open(); const n = await B.wait(o => o.t === 'hi', 15000); must(n.i === b.i, '別の人として入りました'); must(n.l.length === 1 && n.l[0].r && n.l[0].r[0] === 'ferris' && n.l[0].c && n.l[0].c[2] === 14, '1人目の様子が消えています'); must(n.sky && n.sky.h === 20.5, '時刻が元に戻りました'); await o.wait(() => false, 6000).catch(() => { }); must(o.shut === 4001, '前の接続が残っています'); }],
   ['しばらく休んだあとも届く', async () => { await rest(15000); const n = A.box.length; B.send({ t: 'do', e: 2 }); await A.wait((o) => o.t === 'do' && o.i === b.i && o.e === 2); must(A.box.length > n, '届いていません'); const c = new One(A.park, 'a07', 'ためし').open(), h = await c.wait(o => o.t === 'hi', 15000); c.close(); must(h.l.length === 2 && h.l.some(p => p.r && p.r[0] === 'ferris'), '園の様子が消えています'); return h.b !== b.b ? 'サーバーが一度休んで起きたあとも、園の様子が残っていました' : '15秒たっても、園の様子が残っていました'; }],
   ['帰ると、知らせが届く', async () => { B.close(); await A.wait(o => o.t === 'out' && o.i === b.i); }],
 ];
