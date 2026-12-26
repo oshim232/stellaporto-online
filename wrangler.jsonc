@@ -2,7 +2,7 @@
   // Cloudflare への設置の設定。name は Cloudflare 側の Worker の名前と同じにする
   "name": "stellaporto-online",
   "main": "server/index.js",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-09-01",
   "assets": { "directory": "./public", "run_worker_first": ["/ws/*"] },
   "durable_objects": { "bindings": [{ "name": "PARK", "class_name": "Park" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Park"] }],
