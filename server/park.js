@@ -1,0 +1,92 @@
+// 1つの園。中にいる人の位置と動作を受け取り、ほかの人へ配る。
+// だれも動いていないあいだは眠る（WebSocket Hibernation）ので、立ち止まっている時間は無料枠を使わない。
+// 眠るとメモリーの中身は消える。必要なことは、接続ごとの控え（attachment）と storage に残しておく
+import { DurableObject } from 'cloudflare:workers';
+import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, okAct, okKind, okName, unpack, inBox } from '../public/js/share.js';
+
+const BEAT = 100, // 位置をまとめて配る間隔（ミリ秒）
+  SWEEP = 60e3, SILENT = 100e3, // 応答のない接続を片づける間隔と、待つ長さ
+  SAME = 12, // 同じ回線から同時に入れる人数
+  RATE = { mv: [14, 40], tx: [4, 24] }; // [1秒に送れる数, ためておける数]
+const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, day = () => Math.floor((Date.now() + 324e5) / 864e5); // 日本時間の日付
+
+export class Park extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env); this.P = new Map(); this.dirty = new Map(); this.beat = 0; this.nx = 0; this.sky = this.top = null; this.skyT = 0;
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+    let cut = ''; for (const ws of ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment(); if (!a) continue; if (a.v !== VER) { cut = a.g; try { ws.close(4010, 'version'); } catch { } continue; } // 置き直したあとも残っている、古い版の画面とは切る
+      this.P.set(ws, { ...a, m: a.m ? new Uint8Array(a.m) : null }); this.nx = Math.max(this.nx, a.i);
+    }
+    if (cut[0] === 'f' && !this.P.size) ctx.storage.deleteAll();
+    ctx.blockConcurrencyWhile(async () => { this.sky = await ctx.storage.get('sky') || null; this.top = await ctx.storage.get('top') || null; });
+  }
+  async fetch(req) {
+    const u = new URL(req.url), name = u.pathname.slice(1), sid = (u.searchParams.get('s') || '').slice(0, 24), ip = req.headers.get('x-visitor') || ''; let old = null, same = 0;
+    for (const [ws, p] of this.P) { if (sid && p.s === sid) old = [ws, p]; else if (p.ip === ip) same++; }
+    if (!old && this.P.size >= CAP) return new Response(null, { status: 409 }); if (same >= SAME) return new Response(null, { status: 429 });
+    const [a, b] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(b); const p = { i: old ? old[1].i : this.id(), s: sid, ip, g: name, at: Date.now(), hi: 0, k: '', n: null, r: 0, m: null, back: old && old[1].hi ? 1 : 0 };
+    if (old) { this.P.delete(old[0]); this.dirty.delete(old[0]); try { old[0].close(4001, 'moved'); } catch { } } // 同じ人のつなぎ直し
+    this.P.set(b, p); this.save(b, p); if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + SWEEP); return new Response(null, { status: 101, webSocket: a });
+  }
+  id() { const used = new Set([...this.P.values()].map(p => p.i)); for (let i = 0; i < 250; i++) { this.nx = this.nx % 250 + 1; if (!used.has(this.nx)) return this.nx; } return 251; }
+  save(ws, p) { try { ws.serializeAttachment({ v: VER, i: p.i, s: p.s, ip: p.ip, g: p.g, at: p.at, hi: p.hi, k: p.k, n: p.n, r: p.r, m: p.m ? [...p.m] : 0, back: p.back }); } catch { } }
+  put(ws, d) { try { ws.send(d); } catch { } }
+  tell(o, skip) { const s = JSON.stringify(o); for (const [ws, p] of this.P) if (p.hi && ws !== skip) this.put(ws, s); }
+  // 送りすぎを抑える。守られないままなら切る
+  pay(ws, p, k) { const [v, max] = RATE[k], now = Date.now(), b = (p.b = p.b || {})[k] || (p.b[k] = { n: max, t: now }); b.n = Math.min(max, b.n + (now - b.t) / 1000 * v); b.t = now; if (b.n >= 1) { b.n--; return true; } p.bad = (p.bad || 0) + 1; if (p.bad > 240) this.kick(ws, 4008, 'too many'); return false; }
+  kick(ws, code, why) { try { ws.close(code, why); } catch { } this.gone(ws); }
+
+  webSocketMessage(ws, d) {
+    const p = this.P.get(ws); if (!p) { try { ws.close(4000, 'unknown'); } catch { } return; } p.seen = Date.now();
+    if (typeof d !== 'string') {
+      if (!p.hi || d.byteLength !== SIZE || !this.pay(ws, p, 'mv')) return; const v = new DataView(d); if (v.getUint8(0) !== MOVE || !inBox(unpack(v, 0))) return;
+      p.m = new Uint8Array(d.slice(0)); p.m[0] = p.i; this.dirty.set(ws, p); if (!this.beat) this.beat = setTimeout(() => { this.beat = 0; this.flush(); }, BEAT); return;
+    }
+    if (d.length > 300 || !this.pay(ws, p, 'tx')) return; let o = null; try { o = JSON.parse(d); } catch { } if (!o || typeof o !== 'object') return;
+    if (o.t === 'ck') { if (num(o.c, 0, 1e15)) this.put(ws, JSON.stringify({ t: 'ck', c: o.c, s: Date.now() })); return; }
+    if (o.t === 'hi') return this.hello(ws, p, o); if (!p.hi) return;
+    if (o.t === 'me') { if (okKind(o.k)) p.k = o.k; if (okName(o.n)) this.name(p, o.n); this.save(ws, p); this.tell({ t: 'me', i: p.i, k: p.k, n: p.n }); }
+    else if (o.t === 'do') { if (okAct(o.e)) this.tell({ t: 'do', i: p.i, e: o.e }, ws); }
+    else if (o.t === 'ride') this.ride(ws, p, o);
+    else if (o.t === 'sky') this.weather(p, o);
+    else if (o.t === 'star') this.score(p, o);
+  }
+  flush() {
+    const L = [...this.dirty]; this.dirty.clear(); if (!L.length) return; const b = new Uint8Array(1 + L.length * SIZE); b[0] = BATCH; L.forEach(([ws, p], i) => { b.set(p.m, 1 + i * SIZE); this.save(ws, p); });
+    for (const [ws, p] of this.P) if (p.hi && !(L.length === 1 && L[0][0] === ws)) this.put(ws, b.buffer);
+  }
+  view(p) { return { i: p.i, k: p.k, n: p.n, r: p.r || 0, m: p.m ? [...p.m] : 0 }; }
+  // 同じ名前の人がいたら番号を付ける
+  name(p, n) { const used = new Set([...this.P.values()].filter(q => q !== p && q.n && q.n[0] === n[0] && q.n[1] === n[1]).map(q => q.n[2])); let c = 1; while (used.has(c)) c++; p.n = [n[0], n[1], c]; }
+  hello(ws, p, o) {
+    if (p.hi || !okKind(o.k) || !okName(o.n)) return; p.k = o.k; this.name(p, o.n); p.hi = 1; this.save(ws, p); const now = Date.now();
+    this.put(ws, JSON.stringify({ t: 'hi', i: p.i, g: p.g, n: p.n, s: now, cap: CAP, sky: p.g[0] === 'f' ? this.sky || { h: 12.5, w: 'sun', f: 1, at: now - 6e4 } : 0, top: this.best(), l: [...this.P].filter(([w, q]) => q.hi && w !== ws).map(([, q]) => this.view(q)) }));
+    this.tell({ t: 'in', p: this.view(p), q: p.back }, ws); p.back = 1;
+  }
+  // 乗り物。先に乗っている人がいれば動きをそろえ、空いている席へ
+  ride(ws, p, o) {
+    if (!o.r) { if (!p.r) return; p.r = 0; this.save(ws, p); return this.tell({ t: 'ride', i: p.i, r: 0 }); } if (!RIDES.includes(o.r) || !num(o.h, -1e6, 1e6)) return;
+    const on = [...this.P.values()].filter(q => q !== p && q.r && q.r[0] === o.r), used = new Set(on.map(q => q.r[1])); let s = 0; while (used.has(s)) s++; p.r = [o.r, s, on.length ? on[0].r[2] : o.h]; this.save(ws, p); this.tell({ t: 'ride', i: p.i, r: p.r });
+  }
+  // 時刻・空模様・花火。友だちだけの園でだけ変えられる
+  weather(p, o) {
+    const now = Date.now(); if (p.g[0] !== 'f' || now - this.skyT < 700 || !num(o.h, 6, 21.5) || !WX.includes(o.w)) return; this.skyT = now; this.sky = { h: Math.round(o.h * 100) / 100, w: o.w, f: o.f ? 1 : 0, at: now }; this.ctx.storage.put('sky', this.sky); this.tell({ t: 'sky', i: p.i, ...this.sky });
+  }
+  // 星すくいの得点。園ごとに、その日の上位を覚えておく
+  best() { return this.top && this.top.d === day() ? this.top.l.slice(0, 5).map(q => ({ k: q.k, n: q.n, p: q.p })) : []; }
+  score(p, o) {
+    if (!num(o.p, 0, 2e5) || !num(o.c, 0, 500)) return; const d = day(); if (!this.top || this.top.d !== d) this.top = { d, l: [] }; const L = this.top.l, q = { s: p.s, k: p.k, n: p.n, p: Math.round(o.p) }, j = L.findIndex(v => v.s && v.s === p.s); if (j < 0) L.push(q); else if (L[j].p < q.p) L[j] = q; L.sort((a, b) => b.p - a.p); L.length = Math.min(L.length, 10);
+    const r = L.findIndex(v => v.s === p.s) + 1; this.ctx.storage.put('top', this.top); this.tell({ t: 'star', i: p.i, p: q.p, r, top: this.best() });
+  }
+  gone(ws) {
+    const p = this.P.get(ws); if (!p) return; this.P.delete(ws); this.dirty.delete(ws); if (p.hi) this.tell({ t: 'out', i: p.i });
+    if (!this.P.size) { this.ctx.storage.deleteAlarm(); if (p.g[0] === 'f') { this.sky = this.top = null; this.ctx.storage.deleteAll(); } } // 友だちだけの園は、だれもいなくなったら消す
+  }
+  webSocketClose(ws) { this.gone(ws); try { ws.close(1000, 'bye'); } catch { } }
+  webSocketError(ws) { this.gone(ws); }
+  async alarm() {
+    const now = Date.now(); for (const [ws, p] of [...this.P]) { const a = this.ctx.getWebSocketAutoResponseTimestamp(ws), last = Math.max(p.at, p.seen || 0, a ? a.getTime() : 0); if (now - last > SILENT || (!p.hi && now - p.at > 2e4)) this.kick(ws, 4002, 'silent'); }
+    if (this.P.size) await this.ctx.storage.setAlarm(now + SWEEP);
+  }
+}

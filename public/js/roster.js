@@ -1,0 +1,25 @@
+// 顔ぶれ：顔の絵（cast/faces.webp、8×8）と、歩く人を選ぶ画面・地図の上の居場所
+import { FRIENDS } from './friends.js';
+const ALL = ['m', 'p', 's', 'a'].flatMap(k => Array.from({ length: 16 }, (_, i) => k + String(i + 1).padStart(2, '0'))), SEAS = { p: '春', s: '夏', a: '秋冬' };
+export const known = id => ALL.includes(id);
+export const nameOf = id => FRIENDS[id] ? FRIENDS[id][4] : `来園者（${SEAS[id[0]]}の服）`, roleOf = id => FRIENDS[id] ? FRIENDS[id][5] : '';
+const url = new URL('../cast/faces.webp', import.meta.url).href;
+export function face(id, tag = 'span') { const e = document.createElement(tag), i = ALL.indexOf(id); e.className = 'fc'; e.dataset.id = id; e.style.backgroundImage = `url("${url}")`; e.style.backgroundPosition = `${i % 8 / 7 * 100}% ${Math.floor(i / 8) / 7 * 100}%`; return e; }
+// 歩く人を選ぶ一覧
+export function picker(box, cur, on) {
+  box.textContent = ''; for (const [k, t] of [['m', 'キャラクター'], ['p', '来園者・春の服'], ['s', '来園者・夏の服'], ['a', '来園者・秋冬の服']]) { const h = document.createElement('h3'), g = document.createElement('div'); h.textContent = t; g.className = 'faces'; for (const id of ALL) if (id[0] === k) { const b = document.createElement('button'), n = +id.slice(1); b.append(face(id)); if (k === 'm') { const s = document.createElement('small'), [x, ...y] = nameOf(id).split('の'); s.append(y.length ? x + 'の' : x); if (y.length) s.append(document.createElement('wbr'), y.join('の')); b.append(s); } else b.setAttribute('aria-label', `${t} ${n}`); b.setAttribute('aria-pressed', id === cur); b.onclick = () => { for (const q of box.querySelectorAll('button')) q.setAttribute('aria-pressed', q === b); on(id); }; g.append(b); } box.append(h, g); }
+}
+// 地図の上の居場所。近いものどうしは重ならないようにずらし、本当の位置まで線を引く
+export function spots(mi, area, skip, on) {
+  const w = mi.clientWidth, h = mi.clientHeight, S = Math.min(42, w * .108), P = Object.entries(FRIENDS).filter(([k]) => k !== skip).map(([id, [x, z]]) => { const a = (x - area.x0) / area.w * w, b = (z - area.z0) / area.d * h; return { id, a, b, x: a, y: b }; });
+  for (let n = 0; n < 160; n++) { for (const p of P) { p.x += (p.a - p.x) * .02; p.y += (p.b - p.y) * .02; } for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const p = P[i], q = P[j]; let dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1; if (d < S * 1.08) { const m = (S * 1.08 - d) / 2 / d; p.x -= dx * m; p.y -= dy * m; q.x += dx * m; q.y += dy * m; } } for (const p of P) { p.x = Math.min(w - S / 2, Math.max(S / 2, p.x)); p.y = Math.min(h - S / 2, Math.max(S / 2, p.y)); } }
+  const L = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); L.setAttribute('viewBox', `0 0 ${w} ${h}`); L.setAttribute('class', 'lead'); for (const p of P) { const l = document.createElementNS(L.namespaceURI, 'path'); l.setAttribute('d', `M${p.a.toFixed(1)} ${p.b.toFixed(1)}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`); L.append(l); } const O = [L];
+  for (const p of P) { const b = face(p.id, 'button'); b.classList.add('who'); b.style.left = p.x / w * 100 + '%'; b.style.top = p.y / h * 100 + '%'; b.style.setProperty('--s', S + 'px'); b.setAttribute('aria-label', nameOf(p.id)); b.onclick = () => { for (const o of O) if (o.dataset && o.dataset.id) o.setAttribute('aria-pressed', o === b); on(p.id); }; O.push(b); } mi.append(...O); return O;
+}
+// 地図の名札（場所・乗り物）。重なる名札は、本当の位置から線を引いて離す。L: [名前, x, z, 種類, 押したときの動き]
+export function tags(mi, area, L) {
+  const w = mi.clientWidth, h = mi.clientHeight, P = L.map(([n, x, z, cls, f]) => { const b = document.createElement('button'); b.textContent = n; b.className = 'pl ' + cls; b.onclick = f; mi.append(b); const a = (x - area.x0) / area.w * w, c = (z - area.z0) / area.d * h; return { b, a, c, x: a, y: c, hw: b.offsetWidth / 2 + 2, hh: b.offsetHeight / 2 + 2 }; }), keep = p => { p.x = Math.min(w - p.hw + 2, Math.max(p.hw - 2, p.x)); p.y = Math.min(h - p.hh + 2, Math.max(p.hh - 2, p.y)); };
+  for (let n = 0; n < 260; n++) { for (const p of P) { if (n < 200) { p.x += (p.a - p.x) * .03; p.y += (p.c - p.y) * .03; } } for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) { const p = P[i], q = P[j], dx = q.x - p.x, dy = q.y - p.y, ox = p.hw + q.hw - Math.abs(dx), oy = p.hh + q.hh - Math.abs(dy); if (ox <= 0 || oy <= 0) continue; if (oy < ox) { const m = oy / 2 * (dy < 0 ? -1 : 1); p.y -= m; q.y += m; } else { const m = ox / 2 * (dx < 0 ? -1 : 1); p.x -= m; q.x += m; } } P.forEach(keep); }
+  const S = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); S.setAttribute('viewBox', `0 0 ${w} ${h}`); S.setAttribute('class', 'lead'); for (const p of P) { p.b.style.left = p.x / w * 100 + '%'; p.b.style.top = p.y / h * 100 + '%'; if (Math.abs(p.x - p.a) < p.hw * .8 && Math.abs(p.y - p.c) < p.hh * .8) continue; const l = document.createElementNS(S.namespaceURI, 'path'), c = document.createElementNS(S.namespaceURI, 'circle'); l.setAttribute('d', `M${p.a.toFixed(1)} ${p.c.toFixed(1)}L${p.x.toFixed(1)} ${p.y.toFixed(1)}`); c.setAttribute('cx', p.a.toFixed(1)); c.setAttribute('cy', p.c.toFixed(1)); c.setAttribute('r', 3); c.setAttribute('fill', '#143036'); S.append(l, c); }
+  mi.insertBefore(S, P[0].b); return [S, ...P.map(p => p.b)];
+}

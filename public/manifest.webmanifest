@@ -1,0 +1,19 @@
+{
+  "name": "ステラポルト みんなで園内散歩",
+  "short_name": "ステラポルト",
+  "description": "ほかの人といっしょに歩ける、星と海の港町のテーマパーク。",
+  "lang": "ja",
+  "id": "/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0b2b31",
+  "theme_color": "#0b2b31",
+  "icons": [
+    { "src": "./icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icons/mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

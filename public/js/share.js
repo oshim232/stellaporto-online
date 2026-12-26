@@ -1,0 +1,44 @@
+// 画面とサーバーの両方が使う決まりごと：名前とひとことの言葉、送り合うデータの形、上限
+export const VER = 1;
+
+// 名前は、ここにある言葉の組み合わせだけで作る。送るのは番号だけなので、好きな文字は送れない
+export const HEAD = ['ほしぞらの', 'なみまの', 'ゆうやけの', 'あさやけの', 'みなとの', 'はなぞのの', 'もりかげの', 'つきよの', 'にじいろの', 'ひだまりの', 'しおかぜの', 'ながれぼしの', 'こもれびの', 'さんごの', 'くもまの', 'はなびの', 'とうだいの', 'よぞらの', 'はやおきの', 'よふかしの', 'おひるねの', 'くいしんぼうの', 'のんびりやの', 'さすらいの', 'ひみつの', 'しろがねの', 'こがねの', 'あめあがりの', 'はるかぜの', 'ゆきみちの'];
+export const TAIL = ['ラッコ', 'きつね', 'ペンギン', 'くじら', 'タコ', 'こいぬ', 'カメ', 'うさぎ', 'ふくろう', 'くらげ', 'やどかり', 'くま', 'あざらし', 'りゅう', 'かもめ', 'ねこ', 'りす', 'いるか', 'せんちょう', 'こうかいし', 'とうだいもり', 'ゆうびんや', 'にわし', 'パンやさん', 'とけいや', 'がくし', 'たんけんか', 'しゃしんか', 'てんもんがかり', 'たびびと', 'うたうたい', 'ふなのり'];
+// n: [前の言葉, 後ろの言葉, 同じ名前の人がいるときの番号]。nameCut は、折り返してよい所に | を入れたもの
+export const nameCut = n => HEAD[n[0]] + '|' + TAIL[n[1]] + (n[2] > 1 ? ' ' + n[2] : ''), nameText = n => nameCut(n).replace('|', '');
+
+// しぐさ（0〜）と、ひとこと（SAY〜）
+export const ACTS = [['wave', '手をふる'], ['cheer', 'ばんざい'], ['clap', '拍手'], ['bow', 'おじぎ'], ['point', '指さす'], ['photo', '写真をとる'], ['dance', 'おどる'], ['heart', 'ハート']];
+export const SAY = 100;
+export const WORDS = ['こんにちは', 'はじめまして', 'いっしょに行こう', 'いっしょに乗ろう', 'こっちだよ', 'ついていくね', 'ちょっと待って', 'すごいね', 'きれいだね', '花火を見よう', 'ありがとう', 'またね'];
+export const okAct = e => Number.isInteger(e) && ((e >= 0 && e < ACTS.length) || (e >= SAY && e < SAY + WORDS.length));
+
+// 姿：キャラクター m01〜16、来園者 p・s・a 01〜16
+export const okKind = k => typeof k === 'string' && /^[mpsa](0[1-9]|1[0-6])$/.test(k);
+export const okName = n => Array.isArray(n) && Number.isInteger(n[0]) && Number.isInteger(n[1]) && n[0] >= 0 && n[0] < HEAD.length && n[1] >= 0 && n[1] < TAIL.length;
+
+// 園の分け方。みんなの園は v1〜v8 を順に埋める。友だちだけの園は f- と合い言葉（招待リンクに入る）
+export const CAP = 24, PUBLIC = 8;
+export const STARS = ['ベガ', 'アルタイル', 'デネブ', 'スピカ', 'シリウス', 'カペラ', 'リゲル', 'アンタレス'];
+export const okPark = s => /^v[1-8]$/.test(s) || /^f-[a-z2-9]{10}$/.test(s);
+export const parkName = s => s[0] === 'v' ? STARS[+s.slice(1) - 1] + 'の園' : '友だちだけの園';
+
+// 乗り物。席の番号はサーバーが決める
+export const RIDES = ['mono', 'coaster', 'ferris', 'crsl', 'swings', 'spin', 'ship', 'cups', 'octo', 'drop', 'dive'];
+
+// 園の時計（秒）。乗り物・水面・花火の動きを全員でそろえる。6時間でひと回りする
+export const LOOP = 21600, clock = ms => (ms / 1000 + 1700) % LOOP;
+
+// みんなの園の1日：24分で朝から夜までめぐる。[始まる分, 時刻, 短い呼び名, 文の中での呼び名]
+export const DAY = 24, CHAP = [[0, 8, '朝', '朝'], [3, 12.5, '昼', '昼'], [9, 17.35, '夕', '夕方'], [13, 18.25, '宵', '宵'], [16, 20.5, '夜', '夜']];
+export const chapter = ms => { const m = ms / 6e4 % DAY; let i = CHAP.length - 1; while (i && CHAP[i][0] > m) i--; const end = i < CHAP.length - 1 ? CHAP[i + 1][0] : DAY; return { i, h: CHAP[i][1], n: CHAP[i][3], from: ms - (m - CHAP[i][0]) * 6e4, left: (end - m) * 6e4, next: CHAP[(i + 1) % CHAP.length][3] }; };
+export const WX = ['sun', 'cloud', 'rain'];
+
+// 位置のデータ（12バイト）。先頭は、画面→サーバーでは MOVE、サーバー→画面では人の番号
+// [番号 u8, 印 u8, x i16, z i16, y i16（センチ）, 向き u8, 速さ u8（1/20 m/s）, 時刻 u16（ミリ秒の下16ビット）]
+export const MOVE = 1, BATCH = 2, SIZE = 12, F_RUN = 1, F_JUMP = 2;
+export const BOX = { x0: -240, x1: 240, z0: -236, z1: 268, y0: -6, y1: 70 };
+const TAU = Math.PI * 2, lim = (v, a, b) => v < a ? a : v > b ? b : v;
+export function pack(v, o, id, m) { v.setUint8(o, id); v.setUint8(o + 1, m.f); v.setInt16(o + 2, Math.round(lim(m.x, BOX.x0, BOX.x1) * 100)); v.setInt16(o + 4, Math.round(lim(m.z, BOX.z0, BOX.z1) * 100)); v.setInt16(o + 6, Math.round(lim(m.y, BOX.y0, BOX.y1) * 100)); v.setUint8(o + 8, Math.round(((m.a % TAU) + TAU) % TAU / TAU * 256) & 255); v.setUint8(o + 9, lim(Math.round(m.s * 20), 0, 255)); v.setUint16(o + 10, m.t & 65535); }
+export function unpack(v, o) { return { id: v.getUint8(o), f: v.getUint8(o + 1), x: v.getInt16(o + 2) / 100, z: v.getInt16(o + 4) / 100, y: v.getInt16(o + 6) / 100, a: v.getUint8(o + 8) / 256 * TAU, s: v.getUint8(o + 9) / 20, t: v.getUint16(o + 10) }; }
+export const inBox = m => m.x >= BOX.x0 && m.x <= BOX.x1 && m.z >= BOX.z0 && m.z <= BOX.z1 && m.y >= BOX.y0 && m.y <= BOX.y1;

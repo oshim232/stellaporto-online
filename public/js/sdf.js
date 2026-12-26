@@ -1,0 +1,6 @@
+// 距離関数の部品（有機的な形の造形用）
+export const smin = (a, b, k) => { const h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * .25; };
+export const smax = (a, b, k) => -smin(-a, -b, k);
+export function cap(x, y, z, a, b, ra, rb = ra) { const ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], px = x - a[0], py = y - a[1], pz = z - a[2]; let t = (px * ax + py * ay + pz * az) / (ax * ax + ay * ay + az * az || 1); t = t < 0 ? 0 : t > 1 ? 1 : t; const dx = px - ax * t, dy = py - ay * t, dz = pz - az * t; return Math.sqrt(dx * dx + dy * dy + dz * dz) - (ra + (rb - ra) * t); }
+export function ell(x, y, z, c, r) { const px = (x - c[0]) / r[0], py = (y - c[1]) / r[1], pz = (z - c[2]) / r[2], k0 = Math.sqrt(px * px + py * py + pz * pz); const qx = px / r[0], qy = py / r[1], qz = pz / r[2], k1 = Math.sqrt(qx * qx + qy * qy + qz * qz); return k1 < 1e-6 ? -Math.min(...r) : k0 * (k0 - 1) / k1; }
+export function box(x, y, z, c, h, r = 0) { const qx = Math.abs(x - c[0]) - h[0] + r, qy = Math.abs(y - c[1]) - h[1] + r, qz = Math.abs(z - c[2]) - h[2] + r; const ox = Math.max(qx, 0), oy = Math.max(qy, 0), oz = Math.max(qz, 0); return Math.sqrt(ox * ox + oy * oy + oz * oz) + Math.min(Math.max(qx, qy, qz), 0) - r; }

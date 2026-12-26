@@ -1,0 +1,13 @@
+// 時刻から光の条件を決める（北緯35度・春分ごろの太陽の通り道）
+import { clamp, mix, smooth, norm, PI, lerp3 } from './math.js';
+const RAD = PI / 180;
+export function sunDir(h) { const H = (h - 12) * 15 * RAD, la = 35.6 * RAD, de = 6 * RAD; const s = Math.sin(la) * Math.sin(de) + Math.cos(la) * Math.cos(de) * Math.cos(H), c = Math.sqrt(1 - s * s); let az = Math.acos(clamp((Math.sin(de) - s * Math.sin(la)) / (c * Math.cos(la)), -1, 1)); if (H > 0) az = 2 * PI - az; return [Math.sin(az) * c, s, -Math.cos(az) * c]; }
+// 地上に届く太陽光の色（空のシェーダーと同じ大気モデル）
+export function sunTrans(mu) { const Rg = 6360, Rt = 6460, r = Rg + .05, b = r * mu, t = -b + Math.sqrt(b * b - r * r + Rt * Rt), dt = t / 48; const s = [0, 0, 0]; if (mu < -.02) return s; for (let i = 0; i < 48; i++) { const x = (i + .5) * dt, h = Math.max(0, Math.sqrt(r * r + x * x + 2 * r * x * mu) - Rg), R = Math.exp(-h / 8), M = Math.exp(-h / 1.2), O = Math.max(0, 1 - Math.abs(h - 25) / 15); s[0] += (5.802e-3 * R + 10.87e-3 * M + .65e-3 * O) * dt; s[1] += (13.558e-3 * R + 10.87e-3 * M + 1.881e-3 * O) * dt; s[2] += (33.1e-3 * R + 10.87e-3 * M + .085e-3 * O) * dt; } return s.map(x => Math.exp(-x)); }
+export function lighting(h, o = {}) {
+  const sun = sunDir(h), el = Math.asin(sun[1]) / RAD, E = 20, moon = norm([-.42, .62, .66]); const night = 1 - smooth(-9, -2, el), lamps = 1 - smooth(-2.5, 5, el), gold = smooth(-3, 3, el) * (1 - smooth(9, 26, el)); const T = sunTrans(sun[1]); const isSun = el > -1.2, k = smooth(-1, 1.6, el);
+  const over = smooth(.6, .95, o.cover || 0); const color0 = isSun ? T.map((x, i) => x * E * k * [1, .985, .96][i]) : [.34, .42, .66].map(x => x * .26 * (1 - smooth(-9, -3.4, el))); const color = color0.map(x => x * mix(1, .05, over)); const day = smooth(4, 24, el);
+  const fogC = lerp3(lerp3([.012, .016, .032], [.62, .42, .32], smooth(-8, 2, el)), [.72, .9, 1.15], day);
+  return { h, elev: el, sun, moon, light: isSun ? sun : moon, color, night, lamps, fogC, fog: [mix(mix(.0007, .00095, gold), .00078, day) * (o.haze || 1), .012, mix(.55, 1, gold) * k, mix(.95, .8, day)], grade: [mix(1.02, 1, day), 1, mix(1.0, 1.0, day), mix(1.1, 1.13, day)], amb: mix(1, mix(.84, 1, over), day), key: mix(mix(.085, .16, smooth(-8, 3, el)), mix(.35, .29, over), day), emin: .02, emax: mix(5.5, 2.1, smooth(-8, 6, el)), ev: mix(1, 1.22, day), bloom: mix(.1, .035, smooth(-4, 8, el)), wexp: mix(3.5, .16, smooth(-8, 8, el)),
+    sky: { sun, E, nightSky: 1 - smooth(-12, 2, el), cover: o.cover === undefined ? -9 : o.cover, cirrus: o.cover > 0 ? .75 : 0, cloudSun: el > -5 ? sun : moon, cloudE: el > -5 ? E : .06, nightGlow: (1 - smooth(-9, -1, el)) * .3, off: o.off || 0, sat: o.cover > 0 ? 0 : .24 } };
+}
