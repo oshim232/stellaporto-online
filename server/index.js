@@ -1,5 +1,6 @@
 // 入口。/ws/ への接続だけをここで受け、入る園を決めてつなぐ。画面のファイルは Cloudflare がそのまま配る
 import { okPark, PUBLIC, VER, MOVE, SIZE, pack } from '../public/js/share.js';
+import { long } from './long.js';
 export { Park } from './park.js';
 
 // つなげない理由を番号で伝えて閉じる（ブラウザーには、つながる前の失敗の理由が見えないため）
@@ -32,6 +33,7 @@ export default {
   async fetch(req, env) {
     const u = new URL(req.url), want = u.pathname.startsWith('/ws/') ? u.pathname.slice(4) : null;
     if (want === null) return new Response('ページが見つかりません', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+    if (want === 'long' && req.method === 'GET') return long(env);
     if (want === 'test' && req.method === 'GET') return Response.json(await test(env), { headers: { 'cache-control': 'no-store' } });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('WebSocket でつないでください', { status: 426, headers: { 'content-type': 'text/plain; charset=utf-8' } });
     // ほかのサイトに置かれたページからは使わせない

@@ -12,7 +12,7 @@ const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, day = () => 
 
 export class Park extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.P = new Map(); this.dirty = new Map(); this.beat = 0; this.nx = 0; this.sky = this.top = null; this.skyT = 0;
+    super(ctx, env); this.P = new Map(); this.dirty = new Map(); this.beat = 0; this.nx = 0; this.sky = this.top = null; this.skyT = 0; this.born = Date.now();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     let cut = ''; for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment(); if (!a) continue; if (a.v !== VER) { cut = a.g; try { ws.close(4010, 'version'); } catch { } continue; } // 置き直したあとも残っている、古い版の画面とは切る
@@ -61,7 +61,7 @@ export class Park extends DurableObject {
   name(p, n) { const used = new Set([...this.P.values()].filter(q => q !== p && q.n && q.n[0] === n[0] && q.n[1] === n[1]).map(q => q.n[2])); let c = 1; while (used.has(c)) c++; p.n = [n[0], n[1], c]; }
   hello(ws, p, o) {
     if (p.hi || !okKind(o.k) || !okName(o.n)) return; p.k = o.k; this.name(p, o.n); p.hi = 1; this.save(ws, p); const now = Date.now();
-    this.put(ws, JSON.stringify({ t: 'hi', i: p.i, g: p.g, n: p.n, s: now, cap: CAP, sky: p.g[0] === 'f' ? this.sky || { h: 12.5, w: 'sun', f: 1, at: now - 6e4 } : 0, top: this.best(), l: [...this.P].filter(([w, q]) => q.hi && w !== ws).map(([, q]) => this.view(q)) }));
+    this.put(ws, JSON.stringify({ t: 'hi', i: p.i, g: p.g, n: p.n, s: now, b: this.born, cap: CAP, sky: p.g[0] === 'f' ? this.sky || { h: 12.5, w: 'sun', f: 1, at: now - 6e4 } : 0, top: this.best(), l: [...this.P].filter(([w, q]) => q.hi && w !== ws).map(([, q]) => this.view(q)) }));
     this.tell({ t: 'in', p: this.view(p), q: p.back }, ws); p.back = 1;
   }
   // 乗り物。先に乗っている人がいれば動きをそろえ、空いている席へ
