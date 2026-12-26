@@ -29,7 +29,7 @@ let wxOn = ''; const light = h => { wxOn = wxKey(); return lighting(h, wx()); };
 // いっしょに歩くしくみに渡す道具
 const ON = new Online({
   opt, mem, snd, AREA, get R() { return R; }, get W() { return W; }, get PE() { return PE; }, get PLR() { return PLR; }, get DV() { return DV; }, get fx() { return fx; }, get sheet() { return sheet; }, get playing() { return state === 'play'; }, get ready() { return state === 'title'; }, get weatherIs() { return wxOn; }, get mapMode() { return mmode; },
-  open: id => open(id), travel: (...a) => travel(...a), tip: (t, ms) => { if (state === 'play') tip(t, ms); else why(t); }, show: (a, b) => show(a, b), zone: p => findZone(p), card: m => mateCard(m), timeUI: () => timeUI(), facing: m => { PLR.face = turnTo(m); PLR.pitch = -.06; },
+  open: id => open(id), travel: (...a) => travel(...a), tip: (t, ms) => { if (state === 'play') tip(t, ms); else why(t); }, show: (a, b) => show(a, b), zone: p => findZone(p), card: m => mateCard(m), timeUI: () => timeUI(), whoUI: () => whoUI(), facing: m => { PLR.face = turnTo(m); PLR.pitch = -.06; },
   setHour(h) { if (DV && DV.dark) { DV.h0 = h; return; } hour = h; tw = null; if (R && R.L) { R.setLight(light(h), false); clockUI(); } }, goTime: h => goTime(h), weather() { if (R && R.L && !tw && !(DV && DV.dark)) R.setLight(light(hour), false); },
   jump(d) { if (PLR) PLR.r0 = (PLR.r0 || 0) + d; if (fx) fx.fw.shift(d); if (W) W.sh.mono -= d; }, gesture(k) { body.hi = 0; body.ges = { k, t: 2.8, t0: 0 }; },
 });
@@ -114,7 +114,7 @@ function titleCam(t) { // 表紙：広場に並んだ4体と城。縦画面は�
 }
 // 画面の大きさに合わせる。回転や全画面の切り替えでは、知らせが来たあとで寸法が変わる端末があるので、毎コマ見比べて落ち着いたら描き直す
 const FIT = { w: 0, h: 0, t: 0 };
-function fit(now) { const w = vw(), h = vh(); if (w !== FIT.w || h !== FIT.h) { FIT.w = w; FIT.h = h; FIT.t = now; } else if (FIT.t && now - FIT.t > 90) { FIT.t = 0; R.resize(w, h); if (sheet === 'mp') mapUI(); } }
+function fit(now) { if (document.activeElement === $('ni')) return; const w = vw(), h = vh(); /* 文字を書くあいだはキーボードで画面が縮むことがあるので、組み立て直さない */ if (w !== FIT.w || h !== FIT.h) { FIT.w = w; FIT.h = h; FIT.t = now; } else if (FIT.t && now - FIT.t > 90) { FIT.t = 0; R.resize(w, h); if (sheet === 'mp') mapUI(); } }
 function spin(my) {
   last = performance.now(); const loop = now => {
     if (my !== gen || state === 'lost' || state === 'dead') return; requestAnimationFrame(loop); if (document.hidden || busy) { last = now; return; } const raw = (now - last) / 1000; last = now; fit(now); const dt = clamp(raw, .001, .08); try { step(dt); } catch (e) { return trouble(e); } adapt(raw);
@@ -183,7 +183,7 @@ function clockUI() { $('pt').textContent = hm(hour); $('hh').textContent = hm(ho
 const timeUI = () => { ON.timeUI(); segs.forEach(f => f()); clockUI(); };
 function askTime(h) { goTime(h); if (ON.mode === 'prv') ON.setSky({ h }); }
 function goTime(h) { if (DV && DV.dark) { DV.h0 = h; return; } if (Math.abs(h - hour) < .01) return; tw = { a: hour, b: h, t: 0, d: clamp(Math.abs(h - hour) * .5, .9, 3.2) }; }
-function open(id) { if (id && id !== 'fs' && DV && DV.mode) return; if (sheet) $(sheet).classList.remove('on'); sheet = sheet === id ? null : id; $('hud').classList.toggle('back', !!sheet); if (sheet) { $(sheet).classList.add('on'); if (id === 'mp') mapUI(); if (id === 'tm') timeUI(); if (id === 'ev') ON.people(); if (id === 'wh') { ON.names(); picker($('wl'), opt.who, k => { setWho(k); if (state === 'play') open(null); }); } } if (PLR) PLR.jx = PLR.jy = 0; }
+function open(id) { if (id && id !== 'fs' && DV && DV.mode) return; if (sheet === 'wh') ON.named(); if (sheet) $(sheet).classList.remove('on'); sheet = sheet === id ? null : id; $('hud').classList.toggle('back', !!sheet); if (sheet) { $(sheet).classList.add('on'); if (id === 'mp') mapUI(); if (id === 'tm') timeUI(); if (id === 'ev') ON.people(); if (id === 'wh') { ON.names(); picker($('wl'), opt.who, k => { setWho(k); if (state === 'play') open(null); }); } } if (PLR) PLR.jx = PLR.jy = 0; }
 const seg = (el, items, cur, fn) => { segs.push(() => [...el.children].forEach((c, i) => c.setAttribute('aria-pressed', items[i][0] === cur()))); el.innerHTML = ''; items.forEach(([v, t]) => { const b = document.createElement('button'); b.textContent = t; b.setAttribute('aria-pressed', v === cur()); b.onclick = () => { fn(v); [...el.children].forEach((c, i) => c.setAttribute('aria-pressed', items[i][0] === cur())); }; el.append(b); }); };
 const SPOT = [['駅', -4.2, 8.3, 239.4, 0, 0, 238], ['入園ゲート', 0, 0, 186, 0, 0, 170], ['ガレリア', 0, 0, 122, 0, 0, 98], ['天球広場', 7, 0, 30, .2, 0, 22], ['天球城', 0, 1.2, -44, 0, 0, -78], ['帆影の港', -75, 0, 52, .8, -124, 52], ['霧嶺の森', -80, 0, -74, 1, -138, -92], ['からくり遊園', 70, 0, 34, -1.5, 112, 50], ['宙の工房', 62, 0, -51.5, -.95, 124, -114], ['花時計の村', 0, 0, -131, .2, 0, -160]];
 const mapReset = () => { const mi = $('mi'); mfr = []; delete mi.dataset.ok; for (const e of [...mi.children]) if (e.id !== 'me') e.remove(); };

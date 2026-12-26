@@ -1,11 +1,15 @@
-// 画面とサーバーの両方が使う決まりごと：名前とひとことの言葉、送り合うデータの形、上限
-export const VER = 1;
+// 画面とサーバーの両方が使う決まりごと：名前とひとこと、送り合うデータの形、上限
+export const VER = 2;
 
-// 名前は、ここにある言葉の組み合わせだけで作る。送るのは番号だけなので、好きな文字は送れない
+// 名前は、好きな文字で NAME 字まで。ほかの人の画面をくずす、見えない文字・改行・重ねすぎた記号だけを取りのぞく
+export const NAME = 14;
+export const nameFix = s => typeof s !== 'string' ? '' : [...s.normalize('NFC').replace(/[\p{C}\p{Zl}\p{Zp}\u115F\u1160\u2800\u3164\uFFA0]/gu, '').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/\p{Zs}+/gu, ' ').replace(/\|/g, '｜').trim()].slice(0, NAME).join('').trim();
+// 「おまかせ」で付ける名前の言葉
 export const HEAD = ['ほしぞらの', 'なみまの', 'ゆうやけの', 'あさやけの', 'みなとの', 'はなぞのの', 'もりかげの', 'つきよの', 'にじいろの', 'ひだまりの', 'しおかぜの', 'ながれぼしの', 'こもれびの', 'さんごの', 'くもまの', 'はなびの', 'とうだいの', 'よぞらの', 'はやおきの', 'よふかしの', 'おひるねの', 'くいしんぼうの', 'のんびりやの', 'さすらいの', 'ひみつの', 'しろがねの', 'こがねの', 'あめあがりの', 'はるかぜの', 'ゆきみちの'];
 export const TAIL = ['ラッコ', 'きつね', 'ペンギン', 'くじら', 'タコ', 'こいぬ', 'カメ', 'うさぎ', 'ふくろう', 'くらげ', 'やどかり', 'くま', 'あざらし', 'りゅう', 'かもめ', 'ねこ', 'りす', 'いるか', 'せんちょう', 'こうかいし', 'とうだいもり', 'ゆうびんや', 'にわし', 'パンやさん', 'とけいや', 'がくし', 'たんけんか', 'しゃしんか', 'てんもんがかり', 'たびびと', 'うたうたい', 'ふなのり'];
-// n: [前の言葉, 後ろの言葉, 同じ名前の人がいるときの番号]。nameCut は、折り返してよい所に | を入れたもの
-export const nameCut = n => HEAD[n[0]] + '|' + TAIL[n[1]] + (n[2] > 1 ? ' ' + n[2] : ''), nameText = n => nameCut(n).replace('|', '');
+export const nameAuto = () => [HEAD, TAIL].map(L => L[Math.floor(Math.random() * L.length)]).join('');
+// 折り返してよい所に | を入れる（おまかせの名前は、前の言葉のあと）
+export const nameCut = s => { const h = HEAD.find(h => s.length > h.length && s.startsWith(h)); return h ? h + '|' + s.slice(h.length) : s; };
 
 // しぐさ（0〜）と、ひとこと（SAY〜）
 export const ACTS = [['wave', '手をふる'], ['cheer', 'ばんざい'], ['clap', '拍手'], ['bow', 'おじぎ'], ['point', '指さす'], ['photo', '写真をとる'], ['dance', 'おどる'], ['heart', 'ハート']];
@@ -15,7 +19,6 @@ export const okAct = e => Number.isInteger(e) && ((e >= 0 && e < ACTS.length) ||
 
 // 姿：キャラクター m01〜16、来園者 p・s・a 01〜16
 export const okKind = k => typeof k === 'string' && /^[mpsa](0[1-9]|1[0-6])$/.test(k);
-export const okName = n => Array.isArray(n) && Number.isInteger(n[0]) && Number.isInteger(n[1]) && n[0] >= 0 && n[0] < HEAD.length && n[1] >= 0 && n[1] < TAIL.length;
 
 // 園の分け方。みんなの園は v1〜v8 を順に埋める。友だちだけの園は f- と合い言葉（招待リンクに入る）
 export const CAP = 24, PUBLIC = 8;

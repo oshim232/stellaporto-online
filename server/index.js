@@ -2,6 +2,9 @@
 import { okPark, PUBLIC, VER, MOVE, SIZE, pack } from '../public/js/share.js';
 export { Park } from './park.js';
 
+// 園の実体。版が変わったら別の実体にして、古い版の人と混ざらないようにする
+const room = (env, name) => env.PARK.get(env.PARK.idFromName(VER + '/' + name), { locationHint: 'apac' });
+
 // つなげない理由を番号で伝えて閉じる（ブラウザーには、つながる前の失敗の理由が見えないため）
 function refuse(code, why) { const [a, b] = Object.values(new WebSocketPair()); b.accept(); b.close(code, why); return new Response(null, { status: 101, webSocket: a }); }
 
@@ -14,14 +17,14 @@ async function mark(req) {
 // 自己点検（/ws/test）。サーバーの中から試し用の園に2人分の接続を作り、ひと通り動かす。
 // つながらないときに、サーバーの問題か、使っている回線が WebSocket を通さないのかを見分けるために使う
 async function test(env) {
-  const ABC = 'abcdefghijkmnpqrstuvwxyz23456789', name = 'f-' + [...crypto.getRandomValues(new Uint8Array(10))].map(v => ABC[v % ABC.length]).join(''), park = env.PARK.get(env.PARK.idFromName(name), { locationHint: 'apac' }), t = Date.now(), done = [], all = [];
+  const ABC = 'abcdefghijkmnpqrstuvwxyz23456789', name = 'f-' + [...crypto.getRandomValues(new Uint8Array(10))].map(v => ABC[v % ABC.length]).join(''), park = room(env, name), t = Date.now(), done = [], all = [];
   const join = async (s, k, n) => {
     const r = await park.fetch('https://park/' + name + '?s=' + s, { headers: { Upgrade: 'websocket', 'x-visitor': 'test' } }), w = r.webSocket; if (!w) throw new Error('接続 ' + r.status); const box = [], ask = []; w.binaryType = 'arraybuffer';
     w.addEventListener('message', e => { const o = typeof e.data === 'string' ? JSON.parse(e.data) : { t: 'at', n: e.data.byteLength }; box.push(o); for (const f of [...ask]) f(o); }); w.accept(); const tx = o => w.send(o instanceof ArrayBuffer ? o : JSON.stringify(o));
-    const wait = f => box.find(f) || new Promise((ok, no) => { const T = setTimeout(() => no(new Error('返事なし')), 5000); ask.push(o => { if (f(o)) { clearTimeout(T); ok(o); } }); }); const me = { w, tx, wait }; all.push(me); tx({ t: 'hi', k, n }); me.i = (await wait(o => o.t === 'hi')).i; return me;
+    const wait = f => box.find(f) || new Promise((ok, no) => { const T = setTimeout(() => no(new Error('返事なし')), 5000); ask.push(o => { if (f(o)) { clearTimeout(T); ok(o); } }); }); const me = { w, tx, wait }; all.push(me); tx({ t: 'hi', k, n }); const hi = await wait(o => o.t === 'hi'); me.i = hi.i; me.n = hi.n; return me;
   };
   try {
-    const a = await join('testa', 'm01', [0, 0]); done.push('入園'); const b = await join('testb', 'p03', [3, 1]); await a.wait(o => o.t === 'in' && o.p.i === b.i); done.push('2人目');
+    const a = await join('testa', 'm01', 'ためし'); done.push('入園'); const b = await join('testb', 'p03', 'ためし'); await a.wait(o => o.t === 'in' && o.p.i === b.i); if (b.n !== 'ためし 2') throw new Error('名前が違う'); done.push('2人目');
     const m = new ArrayBuffer(SIZE); pack(new DataView(m), 0, MOVE, { x: 1, y: 0, z: 2, a: 0, s: 1, f: 0, t: 0 }); b.tx(m); await a.wait(o => o.t === 'at' && o.n === SIZE + 1); done.push('位置');
     a.tx({ t: 'do', e: 0 }); await b.wait(o => o.t === 'do' && o.i === a.i); done.push('しぐさ'); a.tx({ t: 'ride', r: 'ferris', h: 1 }); b.tx({ t: 'ride', r: 'ferris', h: 2 }); const p = await b.wait(o => o.t === 'ride' && o.i === a.i), q = await a.wait(o => o.t === 'ride' && o.i === b.i); if (p.r[1] === q.r[1]) throw new Error('席が重なる'); done.push('乗り物');
     a.tx({ t: 'sky', h: 20.5, w: 'sun', f: 1 }); await b.wait(o => o.t === 'sky' && o.h === 20.5); done.push('時刻'); b.w.close(1000, 'bye'); await a.wait(o => o.t === 'out' && o.i === b.i); done.push('退園'); return { ok: true, done, ms: Date.now() - t };
@@ -49,7 +52,7 @@ export default {
     try {
       for (const name of list) {
         const r = new Request('https://park/' + name + '?s=' + (u.searchParams.get('s') || ''), req); r.headers.set('x-visitor', who);
-        const a = await env.PARK.get(env.PARK.idFromName(name), { locationHint: 'apac' }).fetch(r); if (a.status === 101) return a; if (a.status === 429) many = true; // 満員か、同じ回線の人が多いときは、次の園へ
+        const a = await room(env, name).fetch(r); if (a.status === 101) return a; if (a.status === 429) many = true; // 満員か、同じ回線の人が多いときは、次の園へ
       }
     } catch (e) { console.error('park', e); return refuse(4011, 'busy'); }
     return many ? refuse(4008, 'too many') : refuse(4009, 'full');

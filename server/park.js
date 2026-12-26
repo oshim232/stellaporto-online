@@ -2,7 +2,7 @@
 // だれも動いていないあいだは眠る（WebSocket Hibernation）ので、立ち止まっている時間は無料枠を使わない。
 // 眠るとメモリーの中身は消える。必要なことは、接続ごとの控え（attachment）と storage に残しておく
 import { DurableObject } from 'cloudflare:workers';
-import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, okAct, okKind, okName, unpack, inBox } from '../public/js/share.js';
+import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, okAct, okKind, nameFix, unpack, inBox } from '../public/js/share.js';
 
 const BEAT = 100, // 位置をまとめて配る間隔（ミリ秒）
   SWEEP = 60e3, SILENT = 100e3, // 応答のない接続を片づける間隔と、待つ長さ
@@ -27,7 +27,7 @@ export class Park extends DurableObject {
     if (!old && this.P.size >= CAP) return new Response(null, { status: 409 }); if (same >= SAME) return new Response(null, { status: 429 });
     const [a, b] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(b); const p = { i: old ? old[1].i : this.id(), s: sid, ip, g: name, at: Date.now(), hi: 0, k: '', n: null, r: 0, m: null, back: old && old[1].hi ? 1 : 0 };
     if (old) { this.P.delete(old[0]); this.dirty.delete(old[0]); try { old[0].close(4001, 'moved'); } catch { } } // 同じ人のつなぎ直し
-    this.P.set(b, p); this.save(b, p); if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Date.now() + SWEEP); return new Response(null, { status: 101, webSocket: a });
+    this.P.set(b, p); this.save(b, p); const al = await this.ctx.storage.getAlarm(); if (al === null || al > Date.now() + SWEEP) await this.ctx.storage.setAlarm(Date.now() + SWEEP); return new Response(null, { status: 101, webSocket: a });
   }
   id() { const used = new Set([...this.P.values()].map(p => p.i)); for (let i = 0; i < 250; i++) { this.nx = this.nx % 250 + 1; if (!used.has(this.nx)) return this.nx; } return 251; }
   save(ws, p) { try { ws.serializeAttachment({ v: VER, i: p.i, s: p.s, ip: p.ip, g: p.g, at: p.at, hi: p.hi, k: p.k, n: p.n, r: p.r, m: p.m ? [...p.m] : 0, back: p.back }); } catch { } }
@@ -46,7 +46,7 @@ export class Park extends DurableObject {
     if (d.length > 300 || !this.pay(ws, p, 'tx')) return; let o = null; try { o = JSON.parse(d); } catch { } if (!o || typeof o !== 'object') return;
     if (o.t === 'ck') { if (num(o.c, 0, 1e15)) this.put(ws, JSON.stringify({ t: 'ck', c: o.c, s: Date.now() })); return; }
     if (o.t === 'hi') return this.hello(ws, p, o); if (!p.hi) return;
-    if (o.t === 'me') { if (okKind(o.k)) p.k = o.k; if (okName(o.n)) this.name(p, o.n); this.save(ws, p); this.tell({ t: 'me', i: p.i, k: p.k, n: p.n }); }
+    if (o.t === 'me') { const n = nameFix(o.n); if (okKind(o.k)) p.k = o.k; if (n) this.name(p, n); this.save(ws, p); this.tell({ t: 'me', i: p.i, k: p.k, n: p.n }); }
     else if (o.t === 'do') { if (okAct(o.e)) this.tell({ t: 'do', i: p.i, e: o.e }, ws); }
     else if (o.t === 'ride') this.ride(ws, p, o);
     else if (o.t === 'sky') this.weather(p, o);
@@ -58,9 +58,9 @@ export class Park extends DurableObject {
   }
   view(p) { return { i: p.i, k: p.k, n: p.n, r: p.r || 0, m: p.m ? [...p.m] : 0 }; }
   // 同じ名前の人がいたら番号を付ける
-  name(p, n) { const used = new Set([...this.P.values()].filter(q => q !== p && q.n && q.n[0] === n[0] && q.n[1] === n[1]).map(q => q.n[2])); let c = 1; while (used.has(c)) c++; p.n = [n[0], n[1], c]; }
+  name(p, n) { const used = new Set([...this.P.values()].filter(q => q !== p).map(q => q.n)); let t = n, c = 1; while (used.has(t)) t = n + ' ' + ++c; p.n = t; }
   hello(ws, p, o) {
-    if (p.hi || !okKind(o.k) || !okName(o.n)) return; p.k = o.k; this.name(p, o.n); p.hi = 1; this.save(ws, p); const now = Date.now();
+    const n = nameFix(o.n); if (p.hi || !okKind(o.k) || !n) return; p.k = o.k; this.name(p, n); p.hi = 1; this.save(ws, p); const now = Date.now();
     this.put(ws, JSON.stringify({ t: 'hi', i: p.i, g: p.g, n: p.n, s: now, b: this.born, cap: CAP, sky: p.g[0] === 'f' ? this.sky || { h: 12.5, w: 'sun', f: 1, at: now - 6e4 } : 0, top: this.best(), l: [...this.P].filter(([w, q]) => q.hi && w !== ws).map(([, q]) => this.view(q)) }));
     this.tell({ t: 'in', p: this.view(p), q: p.back }, ws); p.back = 1;
   }
@@ -73,7 +73,7 @@ export class Park extends DurableObject {
   weather(p, o) {
     const now = Date.now(); if (p.g[0] !== 'f' || now - this.skyT < 700 || !num(o.h, 6, 21.5) || !WX.includes(o.w)) return; this.skyT = now; this.sky = { h: Math.round(o.h * 100) / 100, w: o.w, f: o.f ? 1 : 0, at: now }; this.ctx.storage.put('sky', this.sky); this.tell({ t: 'sky', i: p.i, ...this.sky });
   }
-  // 星すくいの得点。園ごとに、その日の上位を覚えておく
+  // 星すくいの得点。園ごとに、その日の上位を覚えておく。名前が入るので、日付が変わったら消す
   best() { return this.top && this.top.d === day() ? this.top.l.slice(0, 5).map(q => ({ k: q.k, n: q.n, p: q.p })) : []; }
   score(p, o) {
     if (!num(o.p, 0, 2e5) || !num(o.c, 0, 500)) return; const d = day(); if (!this.top || this.top.d !== d) this.top = { d, l: [] }; const L = this.top.l, q = { s: p.s, k: p.k, n: p.n, p: Math.round(o.p) }, j = L.findIndex(v => v.s && v.s === p.s); if (j < 0) L.push(q); else if (L[j].p < q.p) L[j] = q; L.sort((a, b) => b.p - a.p); L.length = Math.min(L.length, 10);
@@ -81,12 +81,13 @@ export class Park extends DurableObject {
   }
   gone(ws) {
     const p = this.P.get(ws); if (!p) return; this.P.delete(ws); this.dirty.delete(ws); if (p.hi) this.tell({ t: 'out', i: p.i });
-    if (!this.P.size) { this.ctx.storage.deleteAlarm(); if (p.g[0] === 'f') { this.sky = this.top = null; this.ctx.storage.deleteAll(); } } // 友だちだけの園は、だれもいなくなったら消す
+    if (this.P.size) return; const st = this.ctx.storage; if (p.g[0] !== 'f' && this.best().length) return st.setAlarm((day() + 1) * 864e5 - 324e5); // きょうの順位があるうちは残し、日付が変わるときに消す
+    this.sky = this.top = null; st.deleteAlarm(); st.deleteAll(); // 友だちだけの園は、だれもいなくなったら消す
   }
   webSocketClose(ws) { this.gone(ws); try { ws.close(1000, 'bye'); } catch { } }
   webSocketError(ws) { this.gone(ws); }
   async alarm() {
     const now = Date.now(); for (const [ws, p] of [...this.P]) { const a = this.ctx.getWebSocketAutoResponseTimestamp(ws), last = Math.max(p.at, p.seen || 0, a ? a.getTime() : 0); if (now - last > SILENT || (!p.hi && now - p.at > 2e4)) this.kick(ws, 4002, 'silent'); }
-    if (this.P.size) await this.ctx.storage.setAlarm(now + SWEEP);
+    if (this.P.size) await this.ctx.storage.setAlarm(now + SWEEP); else if (this.top && !this.best().length) { this.top = null; await this.ctx.storage.deleteAll(); }
   }
 }
