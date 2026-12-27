@@ -94,7 +94,7 @@ export class Hall {
   // ============ 結果と、本日の上位チーム ============
   // 飛行が終わったとき。コインを渡し、自分の記録と比べる
   onEnd(o) {
-    const r = this.rec(), B = Array.isArray(r.b) ? r.b : [0, 0, 0], old = B[o.lv] || 0, a = this.a, coin = o.win ? LEVELS[o.lv].pay : o.T > T3 ? 2 : 1; if (o.win && o.p > old) B[o.lv] = o.p; a.mem.set('crew', { ...r, v: o.lv, b: B, n: (r.n || 0) + 1, w: (r.w || 0) + (o.win ? 1 : 0) }); this.on.pop.earn(coin, '', 1); const alone = !!this.loc; if (alone && o.win) this.keep(o); this.loc = null; this.changed();
+    const r = this.rec(), B = Array.isArray(r.b) ? r.b : [0, 0, 0], old = B[o.lv] || 0, a = this.a, coin = o.win ? LEVELS[o.lv].pay : o.T > T3 ? 4 : 2; if (o.win && o.p > old) B[o.lv] = o.p; a.mem.set('crew', { ...r, v: o.lv, b: B, n: (r.n || 0) + 1, w: (r.w || 0) + (o.win ? 1 : 0) }); this.on.pop.earn(coin, '', 1); const alone = !!this.loc; if (alone && o.win) this.keep(o); this.loc = null; this.changed();
     return { coin, best: o.win ? o.p > old ? old ? '更新！' : 'はじめての記録' : num(old) + '点' : old ? num(old) + '点' : '', rank: !o.win || alone ? '' : o.rank ? o.rank === 1 ? 'きょう、|この園で|1位のチームです。' : `きょう、|この園で|${o.rank}位のチームです。` : '上位10チームには、|あと少しでした。' };
   }
   tops(l) { this.top = Array.isArray(l) ? l : []; this.topD = jday(this.on.net.now()); }

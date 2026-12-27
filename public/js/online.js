@@ -18,7 +18,7 @@ export class Online {
   constructor(a) {
     this.a = a; this.mode = 'solo'; this.sky = null; this.top = []; this.topD = 0; this.topG = ''; this.nick = ''; this.skip = new Set(); this.gone = new Map(); this.skT = 0; this.seed = 0; this.res = null; this.ch = -1; this.ui = false; this.wait = null;
     const n = a.mem.get('name'); this.name = nameFix(Array.isArray(n) ? (HEAD[n[0]] || '') + (TAIL[n[1]] || '') : n) || nameAuto(); if (this.name !== n) a.mem.set('name', this.name); const h = location.hash.slice(1); this.inv = okPark(h) ? h : '';
-    this.mates = new Mates($('tags'), k => svg(ICON[k])); this.net = new Net({ state: (s, w) => this.state(s, w), hello: o => this.hello(o), msg: o => this.msg(o), batch: L => this.mates.batch(L) }, () => ({ k: a.opt.who, n: this.name, c: this.pop ? this.pop.worn : 0 })); this.duel = new Duels(this); this.mates.duel = this.duel; this.hall = new Hall(this); // 星船の待合室
+    this.mates = new Mates($('tags'), k => svg(ICON[k])); this.net = new Net({ state: (s, w) => this.state(s, w), hello: o => this.hello(o), msg: o => this.msg(o), batch: L => this.mates.batch(L) }, () => ({ k: a.opt.who, n: this.name, c: this.pop ? this.pop.worn : 0, w: this.shop ? this.shop.w || 0 : 0 })); this.duel = new Duels(this); this.mates.duel = this.duel; this.hall = new Hall(this); // 星船の待合室
     addEventListener('hashchange', () => { const p = location.hash.slice(1); if (okPark(p) && p !== this.net.g) { this.inv = p; if (this.a.playing) this.go(p); else this.titleUI(); } });
   }
   get on() { return this.net.state === 'on'; } get live() { return this.mode !== 'solo' && this.net.off !== null; }
@@ -48,6 +48,7 @@ export class Online {
     else if (o.t === 'out') { this.duel.left(o.i); const m = M.drop(o.i); if (m && !m.away) { const k = this.id(m); this.gone.set(k, setTimeout(() => { this.gone.delete(k); this.feed(`${m.cut}さんが|帰りました`, m.k); }, 6000)); } }
     else if (o.t === 'me') { if (o.i === me) this.nick = o.n; else { const m = M.M.get(o.i); if (m) this.enter({ i: o.i, k: o.k, n: o.n, r: m.r }, true); } }
     else if (o.t === 'pop') this.pop.seen(o);
+    else if (o.t === 'wear') this.shop.seen(o);
     else if (o.t === 'do') { const m = M.act(o.i, o.e); if (m && m.on) { const p = this.a.PLR.eye || this.a.PLR.p, d = Math.hypot(m.x - p[0], m.z - p[2]); if (d < 40) { this.a.snd.pip(o.e >= SAY ? 980 : 1240, 0, .14, .06 * (1 - d / 48), 'triangle', 1.2); this.a.snd.act(mime(o.e), 1 - d / 44); } } }
     else if (o.t === 'ride') { if (o.i === me) { M.me = { r: o.r }; M.seats(); if (o.r) { this.res = o.r; this.seat(); } } else { M.ride(o.i, o.r); if (o.r) this.phase(o.r); } }
     else if (o.t === 'sky') { const w = this.sky; this.sky = { h: o.h, w: o.w, f: o.f, at: o.at }; const m = M.M.get(o.i); if (m && w && w.h !== o.h) this.feed(`${m.cut}さんが|時刻を|変えました`, m.k); this.light(false); if (this.a.sheet === 'tm') this.a.timeUI(); }
@@ -94,11 +95,11 @@ export class Online {
   feed(t, k) { const b = $('feed'), p = el('p'); if (k) p.append(face(k)); p.append(cut(el('span'), t)); b.append(p); while (b.children.length > 3) b.firstChild.remove(); setTimeout(() => { p.classList.add('off'); setTimeout(() => p.remove(), 500); }, 6200); }
   bar() { const n = this.mates.size + 1, s = this.net.state, e = $('pc'), T = this.mode === 'solo' ? 'ひとり' : s === 'on' ? `${n}人` : s === 'stop' ? '同時プレイ停止中' : s === 'again' || s === 'away' ? 'つなぎ直しています' : 'つないでいます'; if (e.lastChild.textContent !== T) e.lastChild.textContent = T; e.dataset.s = this.mode === 'solo' ? 'off' : s; e.setAttribute('aria-label', `この園の人たち（${T}）`); if (this.a.sheet === 'ev') this.people(); }
   // 表紙：姿と名前、入り方
-  titleUI() { const i = $('idc'); if (!i) return; i.textContent = ''; const d = el('span', '', 'nm'); d.append(el('small', 'あなたの姿と名前'), cut(el('b'), nameCut(this.name))); i.append(face(this.a.opt.who), d, el('span', '変える')); $('alt').hidden = !this.a.ready; $('apub').hidden = !this.inv; $('anew').hidden = !!this.inv; }
+  titleUI() { const i = $('idc'); if (!i) return; i.textContent = ''; const d = el('span', '', 'nm'); d.append(el('small', 'あなたの姿と名前'), cut(el('b'), nameCut(this.name))); i.append(face(this.a.opt.who), d, el('span', '', 'cnw'), el('span', '変える')); if (this.pop) this.pop.coins(); $('alt').hidden = !this.a.ready; $('apub').hidden = !this.inv; $('anew').hidden = !!this.inv; }
   label() { return this.inv ? this.inv[0] === 'f' ? '友だちの園に入る' : `${parkName(this.inv)}に入る` : 'みんなの園に入る'; }
   build() {
     if (this.ui) return; this.ui = true; this.hall.build(); const a = this.a; $('pc').onclick = () => a.open('ev'); $('bact').onclick = () => a.open('sg');
-    const g = $('sga'), w = $('sgw'); ACTS.forEach(([k, t], i) => { const b = el('button'); b.append(svg(ICON[k]), el('span', t)); b.onclick = () => { a.open(null); this.act(i); }; g.append(b); }); WORDS.forEach((t, i) => { const b = el('button', t); b.onclick = () => { a.open(null); this.act(SAY + i); }; w.append(b); });
+    const g = $('sga'), w = $('sgw'); ACTS.forEach(([k, t], i) => { const b = el('button'); b.append(svg(ICON[k]), el('span', t)); b.onclick = () => { a.open(null); if (k === 'photo') a.photo(); else this.act(i); }; g.append(b); }); WORDS.forEach((t, i) => { const b = el('button', t); b.onclick = () => { a.open(null); this.act(SAY + i); }; w.append(b); });
   }
   // 姿と名前を選ぶ画面の、名前の部分。書いている途中の文字は送らず、決定・改行・ほかを押したときに決める
   names() {

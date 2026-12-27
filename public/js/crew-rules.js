@@ -18,9 +18,9 @@ export const ARC = { 1: [0, 1.25], 2: [-1.3, 1.72], 3: [1.3, 1.72] };
 
 // 難しさ。hit 受ける痛さ  mob 敵の数  shot 撃ってくる回数  v 岩の速さ  rock 岩の数  boss 星くいの体力  maw 吸いこみを止めるのに要る力  k 得点の倍率  pay 成功でもらえる星コイン
 export const LEVELS = [
-  { n: 'やさしい', d: 'はじめての人向け', hit: .55, mob: .7, shot: .65, v: 15, rock: 6, boss: 520, maw: 34, k: 1, pay: 4 },
-  { n: 'ふつう', d: '手分けすれば勝てる', hit: .82, mob: .9, shot: .85, v: 17, rock: 8, boss: 820, maw: 52, k: 1.6, pay: 6 },
-  { n: 'むずかしい', d: '息を合わせて挑む', hit: 1.02, mob: 1.15, shot: 1.1, v: 19, rock: 10, boss: 1250, maw: 80, k: 2.4, pay: 9 },
+  { n: 'やさしい', d: 'はじめての人向け', hit: .55, mob: .7, shot: .65, v: 15, rock: 6, boss: 520, maw: 34, k: 1, pay: 8 },
+  { n: 'ふつう', d: '手分けすれば勝てる', hit: .82, mob: .9, shot: .85, v: 17, rock: 8, boss: 820, maw: 52, k: 1.6, pay: 12 },
+  { n: 'むずかしい', d: '息を合わせて挑む', hit: 1.02, mob: 1.15, shot: 1.1, v: 19, rock: 10, boss: 1250, maw: 80, k: 2.4, pay: 18 },
 ];
 
 export const LANE = [8, 4.2], HULL = [2.9, 1.6]; // 船が動ける幅の半分、船の大きさの半分（m）

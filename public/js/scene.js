@@ -17,7 +17,7 @@ export class Scene {
     this.g = new Geo(); this.g.W = this; this.groups = []; this.protos = []; this.pm = {}; this.lights = []; this.blb = []; this.walls = []; this.floors = []; this.probes = []; this.waterY = -.55; this.chunksRaw = []; this.spots = []; this.plants = []; this.R = rng(7);
     this.use('base');
   }
-  // 以後の造形をまとめるグループ（建物単位で視錐台カリング）。far: 細部を描く距離
+  // 以後の造形をまとめるグループ（建物単位で視錐台カリング）。far: 細部を描く距離。mfar を入れると、建物の中のように、離れたら全体を描かない
   use(name, far = 85) { this.seal(); const G = { name, far, main: null, detail: null, glass: null, leaf: null, ground: null }; this.groups.push(G); this.cur = G; this.layer('main'); return this.g; }
   layer(k) { this.g.buf = this.scr[k] || (this.scr[k] = new Buf(4096)); this.lay = k; return this.g; }
   // いまのグループを GPU へ送って閉じる
@@ -79,7 +79,7 @@ export class Scene {
   // GPU へ渡す形にまとめる
   finish() {
     this.seal(); this.scr = {}; this.g.buf = null; const chunks = [];
-    for (const G of this.groups) for (const [k, cls] of [['main', 'op'], ['detail', 'op'], ['glass', 'glass'], ['leaf', 'leaf'], ['ground', 'ground']]) { const c = G[k]; if (c) { c.cls = cls; c.name = G.name + ':' + k; if (k === 'detail' || k === 'leaf') c.far = G.far; if (k === 'detail') c.det = 1; if (k === 'glass') c.far = G.gfar || 260; if (G.water) c.water = true; chunks.push(c); } }
+    for (const G of this.groups) for (const [k, cls] of [['main', 'op'], ['detail', 'op'], ['glass', 'glass'], ['leaf', 'leaf'], ['ground', 'ground']]) { const c = G[k]; if (c) { c.cls = cls; c.name = G.name + ':' + k; if (k === 'detail' || k === 'leaf') c.far = G.far; if (k === 'detail') c.det = 1; if (k === 'main' && G.mfar) c.far = G.mfar; if (k === 'glass') c.far = G.gfar || 260; if (G.water) c.water = true; chunks.push(c); } }
     // 当たり判定の格子
     const cell = 6, W = new Map(), key = (i, j) => i * 4096 + j; const ins = (o, t) => { for (let i = Math.floor(o.lo[0] / cell); i <= Math.floor(o.hi[0] / cell); i++) for (let j = Math.floor(o.lo[1] / cell); j <= Math.floor(o.hi[1] / cell); j++) { const k = key(i, j); let c = W.get(k); if (!c) W.set(k, c = { w: [], f: [] }); c[t].push(o); } }; this.walls.forEach(o => ins(o, 'w')); this.floors.forEach(o => ins(o, 'f')); this.grid = { cell, W, key };
     return { vb: this.vb, eb: this.eb, chunks, protos: this.protos, lights: this.lights, bulbs: new Float32Array(this.blb), probes: this.probes, movers: this.movers, waterY: this.waterY, tris: this.nx / 3, verts: this.nv };

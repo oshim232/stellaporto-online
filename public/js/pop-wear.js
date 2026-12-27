@@ -2,20 +2,21 @@
 import { gl, Prog } from './gl.js';
 import { FRAME, UTIL } from './glsl.js';
 import { PS } from './cast.js';
+import { ROW } from './people.js';
 import { ARMS, LAST, bite, free } from './acts.js';
 import { TUB, TASTE } from './pop-stand.js';
 import { FULL, TUBS } from './share.js';
 import { PI, TAU, clamp, mix, smooth, norm, cross } from './math.js';
 
 // キャラクターごとの下げ方（見本の px）。top 入れ物の口の高さ、ny ひもが首を回る高さ、x 左右のずれ、s 大きさ、my 口の高さ、bow ひもを外へふくらませる量、out 前へ離す量
-const HANG = {
+export const HANG = {
   m01: { top: 90, ny: 128 }, m02: { top: 66, ny: 128 }, m03: { top: 92, ny: 128 }, m04: { top: 96, ny: 122, my: 152 }, m05: { top: 62, ny: 118, my: 92, bow: 34 }, m06: { top: 84, ny: 122 }, m07: { top: 70, ny: 134 }, m08: { top: 92, ny: 134 },
   m09: { top: 92, ny: 134 }, m10: { top: 84, ny: 130 }, m11: { top: 88, ny: 118 }, m12: { top: 72, ny: 138 }, m13: { top: 66, ny: 108, x: 40 }, m14: { top: 90, ny: 138 }, m15: { top: 74, ny: 128, x: -14 }, m16: { top: 80, ny: 146 },
 };
 
 // 体の前がわの起伏：上から当てた格子（4px）に、いちばん前の面の z を入れる。use: 使う骨
 const GC = 4, GW = 80, GH = 92;
-function relief(F, use) {
+export function relief(F, use) {
   const m = F.lod[0], P = new Int16Array(m.vb), U = new Uint8Array(m.vb), I = m.ib, Z = new Float32Array(GW * GH).fill(-999), T = []; const bone = i => { const b = U[i * 12 + 10]; return U[i * 12 + 11] > 15 ? b >> 4 : b & 15; }, pt = i => [P[i * 6] / PS, P[i * 6 + 1] / PS, P[i * 6 + 2] / PS];
   for (let k = 0; k < m.n; k += 3) {
     if (!use(bone(I[k])) || !use(bone(I[k + 1])) || !use(bone(I[k + 2]))) continue; const a = pt(I[k]), b = pt(I[k + 1]), c = pt(I[k + 2]); T.push([a, b, c]); const X = p => p[0] / GC + GW / 2, Y = p => p[1] / GC + 2, x0 = X(a), y0 = Y(a), x1 = X(b), y1 = Y(b), x2 = X(c), y2 = Y(c), d = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0); const put = (x, y, z) => { const i = Math.round(x), j = Math.round(y); if (i >= 0 && j >= 0 && i < GW && j < GH && z > Z[j * GW + i]) Z[j * GW + i] = z; }; put(x0, y0, a[2]); put(x1, y1, b[2]); put(x2, y2, c[2]); if (Math.abs(d) < 1e-3) continue;
@@ -25,7 +26,7 @@ function relief(F, use) {
   const top = (xa, xb, ya, yb) => { let z = -999; for (let j = Math.max(0, Math.round(ya / GC + 2)); j <= Math.min(GH - 1, Math.round(yb / GC + 2)); j++) for (let i = Math.max(0, Math.round(xa / GC + GW / 2)); i <= Math.min(GW - 1, Math.round(xb / GC + GW / 2)); i++) z = Math.max(z, Z[j * GW + i]); return z; }; return { T, top };
 }
 // 高さ y での輪切り：中心から見た向きごとの半径
-function girth(T, y, x0, cap) {
+export function girth(T, y, x0, cap) {
   const Q = []; for (const t of T) for (let i = 0; i < 3; i++) { const a = t[i], b = t[(i + 1) % 3]; if ((a[1] < y) === (b[1] < y)) continue; const k = (y - a[1]) / (b[1] - a[1]); Q.push([mix(a[0], b[0], k), mix(a[2], b[2], k)]); } if (Q.length < 6) return { z: 0, r: () => cap * .8 }; const zs = Q.map(q => q[1]), z = (Math.min(...zs) + Math.max(...zs)) / 2, n = 36, R = new Float32Array(n); for (const q of Q) { const a = Math.atan2(q[0] - x0, q[1] - z), i = Math.round((a + TAU) / TAU * n) % n; R[i] = Math.max(R[i], Math.min(cap, Math.hypot(q[0] - x0, q[1] - z))); }
   for (let t = 0; t < n; t++) for (let i = 0; i < n; i++) if (!R[i]) { const a = R[(i + 1) % n], b = R[(i + n - 1) % n]; if (a || b) R[i] = a && b ? (a + b) / 2 : a || b; } for (let t = 0; t < 2; t++) { const o = R.slice(); for (let i = 0; i < n; i++) R[i] = Math.max(o[i] * .97, (o[(i + 1) % n] + 2 * o[i] + o[(i + n - 1) % n]) / 4); }
   return { z, r: a => { const x = ((a / TAU * n) % n + n) % n, i = Math.floor(x); return mix(R[i % n], R[(i + 1) % n], x - i); } };
@@ -45,7 +46,7 @@ export function fit(F, k) {
   return L[k] = { x: x0, top, z: zc, r: B.lug[0] * s / S + 2, h, my, mz, s, C, up: [C[0], C[1] + B.y * s, C[2]], rad: B.lug[0] * s + .012, tall: B.y * s, mouth: [mx * S, my * S, mz * S], pv, lean: Math.atan2(C[2] - pv[2], pv[1] - C[1] - B.y * s * .5), V: new Float32Array(V), I: new Uint16Array(I) };
 }
 // 手先の位置（骨の番号と、見本の姿勢での m）
-const tip = (F, d) => { const a = d > 0 ? 3 : 5; if (F.hum) { const w = (d > 0 ? 14 : 15) * 3; const e = (a + 1) * 3, k = 1.62; return [a + 1, ...[0, 1, 2].map(i => mix(F.J[e + i], F.J[w + i], k))]; } const H = ARMS[F.id], u = d > 0 ? H.L : H.R, l = (H.n + 9) * F.S; return [a, F.J[a * 3] + u[0] * l, F.J[a * 3 + 1] + u[1] * l, F.J[a * 3 + 2] + u[2] * l]; };
+export const tip = (F, d) => { const a = d > 0 ? 3 : 5; if (F.hum) { const w = (d > 0 ? 14 : 15) * 3; const e = (a + 1) * 3, k = 1.62; return [a + 1, ...[0, 1, 2].map(i => mix(F.J[e + i], F.J[w + i], k))]; } const H = ARMS[F.id], u = d > 0 ? H.L : H.R, l = (H.n + 9) * F.S; return [a, F.J[a * 3] + u[0] * l, F.J[a * 3 + 1] + u[1] * l, F.J[a * 3 + 2] + u[2] * l]; };
 
 const VS = FRAME + `layout(location=0) in vec4 aP;layout(location=1) in vec4 aN;uniform mat4 uMVP;uniform highp sampler2D uBone;uniform int uBase;out vec3 vN;out float vS;flat out float vI;
 mat3x4 bm(int c){return mat3x4(texelFetch(uBone,ivec2(c,uBase),0),texelFetch(uBone,ivec2(c+1,uBase),0),texelFetch(uBone,ivec2(c+2,uBase),0));}
@@ -71,7 +72,7 @@ export class Tubs {
   prep(r, cam) {
     for (const P of [...this.D, this.heap, this.corn]) P.inst.length = 0; this.L.length = 0; const PE = this.PE, D = PE.D, far = 46 * this.q.det + 8;
     for (const p of PE.list) {
-      if (!p.tub || p.fr !== PE.f || !p.fit) continue; const [k, t, n] = p.tub, f = p.fit, B = TUB[k], o = p.row * 256, e = o + M2, s = f.s, id = p.mid || 0, col = TASTE[t].c; this.at(this.put(this.D[k], id, [1, 1, 1]), D, e, f.C, s, s, s); if (p.d < far) this.L.push(p);
+      if (!p.tub || p.fr !== PE.f || !p.fit) continue; const [k, t, n] = p.tub, f = p.fit, B = TUB[k], o = p.row * ROW * 4, e = o + M2, s = f.s, id = p.mid || 0, col = TASTE[t].c; this.at(this.put(this.D[k], id, [1, 1, 1]), D, e, f.C, s, s, s); if (p.d < far) this.L.push(p);
       const on = p.h && p.h.q === 'eat' && p.h.k > .5, n2 = n + (on && (p.hero || p.mate) ? 1 - smooth(.36, .62, (p.t - p.h.at) % LAST.eat) : 0); // 食べた人の中身は、つまんだところで減らす
       if (n2 > .02) { const lv = n2 / FULL, w = 1 - .12 * (1 - lv); this.at(this.put(this.heap, id, col), D, e, [f.C[0], f.C[1] + (B.y - B.low * (1 - lv)) * s, f.C[2]], B.w * s * w, .105 * s, B.d * s * w); }
       if (on && p.d < 26) this.morsel(p, f, D, o, e, id, col, cam);

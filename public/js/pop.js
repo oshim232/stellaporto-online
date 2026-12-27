@@ -1,4 +1,4 @@
-// ポップコーン：屋台で買う、首から下げて食べる、園内だけの「星コイン」。買った物とコインは、この端末の中にだけ残す
+// 園内だけの「星コイン」と、屋台のポップコーン。コインはアトラクションで貯まり、屋台とお店で使える。買った物とコインは、この端末の中にだけ残す
 import { STANDS, TASTE, TUB, front } from './pop-stand.js';
 import { FULL, ATE, GOT, okTub, jday } from './share.js';
 import { LAST, again as anew } from './acts.js';
@@ -8,8 +8,11 @@ const $ = id => document.getElementById(id), el = (t, x, k) => { const e = docum
 const cut = (e, t) => { e.textContent = ''; t.split('|').forEach((x, i) => { if (i) e.append(document.createElement('wbr')); e.append(x); }); return e; }; // | の所で折り返せるように書く
 export const COST = { tub: 3, fill: 1 }; // 値段（枚）：入れ物つき、おかわり
 const FIRST = 10, DAILY = 5, SERVED = [0, 1]; // はじめに持っている枚数、1日の最初の入園でもらえる枚数、どの屋台にもある味
+// アトラクションに乗りきったときの枚数。その日にはじめて乗ったアトラクションは FRESH 倍になる
+export const PAY = { coaster: 6, ferris: 5, ship: 4, cups: 4, octo: 4, drop: 4, mono: 3, crsl: 3, swings: 3, spin: 3 }, FRESH = 2;
 // 星すくいでもらえる枚数。c: すくった星の数
-export const starPay = c => clamp(1 + Math.floor(c / 25), 1, 6);
+export const starPay = c => clamp(2 + Math.floor(c / 16), 2, 10);
+const LIMIT = 9999; // 持っていられる枚数
 
 const NS = 'http://www.w3.org/2000/svg', node = (s, t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); s.append(e); return e; }, pic = (vb, k) => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', vb); s.setAttribute('aria-hidden', 'true'); s.setAttribute('class', k); return s; };
 const css = c => `rgb(${c.map(v => Math.round(Math.pow(v, .92) * 255)).join()})`;
@@ -19,10 +22,12 @@ export function coin() { const s = pic('0 0 24 24', 'cn'); node(s, 'circle', { c
 
 export class Pop {
   // on: いっしょに歩くしくみの本体（online.js）。a: 園の道具箱
-  constructor(on) { this.on = on; const a = this.a = on.a, t = a.mem.get('tub'), c = a.mem.get('coin') || {}; this.tub = t && okTub(t) ? t : 0; this.n = Number.isInteger(c.n) && c.n >= 0 ? c.n : FIRST; this.d = c.d || 0; this.met = Array.isArray(c.m) ? c.m : []; this.T = 0; this.more = 0; this.to = null; this.near = this.shopAt = null; this.taste = 0; this.rest = 0; $('beat').onclick = () => this.eat(); $('bpop').onclick = () => this.shop(); }
+  constructor(on) { this.on = on; const a = this.a = on.a, t = a.mem.get('tub'), c = a.mem.get('coin') || {}; this.tub = t && okTub(t) ? t : 0; this.n = Number.isInteger(c.n) && c.n >= 0 ? c.n : FIRST; this.d = c.d || 0; this.met = Array.isArray(c.m) ? c.m : []; this.T = 0; this.more = 0; this.to = null; this.near = this.shopAt = null; this.taste = 0; this.rest = 0; $('beat').onclick = () => this.eat(); $('bpop').onclick = () => this.shop(); this.coins(); }
   // いま首から下げている物 [形, 味, 残り]。しまっているときは 0
   get worn() { return this.a.opt.hang === false ? 0 : this.tub; }
-  save() { this.a.mem.set('tub', this.tub); this.a.mem.set('coin', { n: this.n, d: this.d, m: this.met }); }
+  save() { this.a.mem.set('tub', this.tub); this.a.mem.set('coin', { n: this.n, d: this.d, m: this.met }); this.coins(); }
+  // 持っている枚数を、画面に出している所（class="cnw"）ぜんぶに映す。増えたとき、減ったときは、少しはずませる
+  coins() { for (const e of document.querySelectorAll('.cnw')) { let b = e.querySelector('b'); if (!b) e.append(coin(), b = el('b')); const t = String(this.n), was = b.textContent; if (was === t) continue; b.textContent = t; e.setAttribute('aria-label', `星コイン ${t}枚`); if (was) { e.classList.remove('up', 'dn'); void e.offsetWidth; e.classList.add(+was < this.n ? 'up' : 'dn'); } } }
   // 描画を組み立て直したあとも、同じ物を下げる
   bind() { this.T = 0; this.near = null; this.dress(); }
   dress() { const L = this.a.PLR; if (L) L.b.tub = this.worn; this.ui(); }
@@ -31,10 +36,15 @@ export class Pop {
 
   // --- 星コイン ---
   // その日の最初の入園でもらう
-  enter() { const d = jday(Date.now()), first = !this.d; if (this.d === d) return; this.d = d; this.met = []; if (!first) this.n += DAILY; const n = this.n; this.save(); setTimeout(() => this.on.feed(first ? `星コインを|${n}枚|もらいました。|ポップコーン屋台で|使えます` : `きょうの|星コインを|${DAILY}枚|もらいました`), 3200); }
+  enter() { const d = jday(Date.now()), first = !this.d; if (this.d === d) return; this.d = d; this.met = []; if (!first) this.n += DAILY; const n = this.n; this.save(); setTimeout(() => this.on.feed(first ? `星コインを|${n}枚|もらいました。|園のお店と|屋台で|使えます` : `きょうの|星コインを|${DAILY}枚|もらいました`), 3200); }
   // once: 1日に1回だけもらえるものの印
-  // quiet: 知らせを出さない（もらった枚数を、ほかの所に書くとき）
-  earn(n, once, quiet) { if (once) { if (this.met.includes(once)) return; this.met.push(once); } this.n = Math.min(999, this.n + n); this.save(); if (quiet) return; this.a.snd.corn('get'); this.on.feed(`星コインを|${n}枚|もらいました|（全部で${this.n}枚）`); if (this.a.sheet === 'pp') this.list(); }
+  // quiet: 1 なら知らせを出さない（もらった枚数を、ほかの所に書くとき）。文字なら、知らせの前に付ける
+  earn(n, once, quiet) { if (once) { if (this.met.includes(once)) return; this.met.push(once); } this.n = Math.min(LIMIT, this.n + n); this.save(); if (quiet === 1) return; this.a.snd.corn('get'); this.on.feed(`${quiet || ''}星コインを|${n}枚|もらいました`); if (this.a.sheet === 'pp') this.list(); }
+  spend(n) { if (this.n < n) return false; this.n -= n; this.save(); return true; }
+  // 乗り物 r に乗りきったら、もらえる枚数
+  pay(r) { return (PAY[r.id] || 0) * (this.met.includes('r-' + r.id) ? 1 : FRESH); }
+  // 乗り物から降りたとき。t: 乗っていた秒数。途中で降りたら、乗っていたぶんだけ
+  rode(r, t) { const k = t / (r.dur ? r.dur - 3 : 45), full = k > .9, n = full ? this.pay(r) : Math.floor((PAY[r.id] || 0) * k); if (n < 1) return; const first = full && !this.met.includes('r-' + r.id); if (first) this.met.push('r-' + r.id); this.earn(n, '', first ? 'きょう1回目なので2倍、|' : ''); }
 
   // --- 屋台 ---
   // 近くの屋台を探す（0.2秒ごと）。free: 歩いている（乗り物やミニゲームの途中ではない）

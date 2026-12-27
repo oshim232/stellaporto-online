@@ -37,6 +37,7 @@ export class Sound {
   pip(f, t0, L, g, type = 'sine', up = 1.5) { const c = this.c; if (!c || !this.on) return; const t = c.currentTime + t0, o = this.tone(f, t, L, g, this.master, type, .004); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * up, t + L * .8); }
   shot() { this.pip(1500 + Math.random() * 120, 0, .1, .045, 'triangle', .42); }
   // しぐさの音。拍手・カメラ・ばんざい・おどり。g: 大きさ（遠いほど小さい）
+  shutter() { if (!this.c || !this.on) return; this.burst(5200, .9, .03, .16, .01, 'bandpass'); this.burst(2600, .9, .05, .15, .085, 'bandpass'); }
   act(k, g) { if (!this.c || !this.on || g <= 0) return; if (k === 'clap') for (let i = 0; i < 9; i++) this.burst(1500 + Math.random() * 500, 1.1, .055, .15 * g, .22 + i * .3125, 'bandpass'); else if (k === 'photo') { this.burst(5200, .9, .03, .12 * g, 1.4, 'bandpass'); this.burst(2600, .9, .05, .12 * g, 1.47, 'bandpass'); } else if (k === 'cheer') [74, 78, 81, 86].forEach((q, i) => this.pip(hz(q), .3 + i * .66, .3, .06 * g, 'triangle', 1.01)); else if (k === 'dance') for (let i = 0; i < 9; i++) this.pip(hz([74, 78, 81, 78, 83, 81, 78, 74, 86][i]), i * .491, .22, .045 * g, 'triangle', 1.004); }
   // 向かい合って遊ぶミニゲームの音。g: 大きさ（遠いほど小さい）
   duel(k, g = 1) {

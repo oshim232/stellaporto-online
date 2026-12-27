@@ -2,7 +2,7 @@
 // だれも動いていないあいだは眠る（WebSocket Hibernation）ので、立ち止まっている時間は無料枠を使わない。
 // 眠るとメモリーの中身は消える。必要なことは、接続ごとの控え（attachment）と storage に残しておく
 import { DurableObject } from 'cloudflare:workers';
-import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, ATE, GOT, okAct, okKind, okTub, nameFix, unpack, inBox } from '../public/js/share.js';
+import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, ATE, GOT, okAct, okKind, okTub, okWear, nameFix, unpack, inBox } from '../public/js/share.js';
 import { Referee } from './duel.js';
 import { Fleet } from './crew.js';
 
@@ -28,12 +28,12 @@ export class Park extends DurableObject {
     const u = new URL(req.url), name = u.pathname.slice(1), sid = (u.searchParams.get('s') || '').slice(0, 24), ip = req.headers.get('x-visitor') || ''; let old = null, same = 0;
     for (const [ws, p] of this.P) { if (sid && p.s === sid) old = [ws, p]; else if (p.ip === ip) same++; }
     if (!old && this.P.size >= CAP) return new Response(null, { status: 409 }); if (same >= SAME) return new Response(null, { status: 429 });
-    const [a, b] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(b); const p = { i: old ? old[1].i : this.id(), s: sid, ip, g: name, at: Date.now(), hi: 0, k: '', n: null, c: 0, r: 0, f: 0, m: null, back: old && old[1].hi ? 1 : 0 };
+    const [a, b] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(b); const p = { i: old ? old[1].i : this.id(), s: sid, ip, g: name, at: Date.now(), hi: 0, k: '', n: null, c: 0, w: 0, r: 0, f: 0, m: null, back: old && old[1].hi ? 1 : 0 };
     if (old) { this.duel.left(old[1].i); this.crew.left(old[1].i, 1); this.P.delete(old[0]); this.dirty.delete(old[0]); try { old[0].close(4001, 'moved'); } catch { } } // 同じ人のつなぎ直し
     this.P.set(b, p); this.save(b, p); const al = await this.ctx.storage.getAlarm(); if (al === null || al > Date.now() + SWEEP) await this.ctx.storage.setAlarm(Date.now() + SWEEP); return new Response(null, { status: 101, webSocket: a });
   }
   id() { const used = new Set([...this.P.values()].map(p => p.i)); for (let i = 0; i < 250; i++) { this.nx = this.nx % 250 + 1; if (!used.has(this.nx)) return this.nx; } return 251; }
-  save(ws, p) { try { ws.serializeAttachment({ v: VER, i: p.i, s: p.s, ip: p.ip, g: p.g, at: p.at, hi: p.hi, k: p.k, n: p.n, c: p.c, r: p.r, f: p.f || 0, m: p.m ? [...p.m] : 0, back: p.back }); } catch { } }
+  save(ws, p) { try { ws.serializeAttachment({ v: VER, i: p.i, s: p.s, ip: p.ip, g: p.g, at: p.at, hi: p.hi, k: p.k, n: p.n, c: p.c, w: p.w, r: p.r, f: p.f || 0, m: p.m ? [...p.m] : 0, back: p.back }); } catch { } }
   put(ws, d) { try { ws.send(d); } catch { } }
   tell(o, skip) { const s = JSON.stringify(o); for (const [ws, p] of this.P) if (p.hi && ws !== skip) this.put(ws, s); }
   // 送りすぎを抑える。守られないままなら切る
@@ -52,6 +52,7 @@ export class Park extends DurableObject {
     if (o.t === 'me') { const n = nameFix(o.n); if (okKind(o.k)) p.k = o.k; if (n) this.name(p, n); this.save(ws, p); this.crew.renamed(p); this.tell({ t: 'me', i: p.i, k: p.k, n: p.n }); }
     else if (o.t === 'do') { if (okAct(o.e)) this.tell({ t: 'do', i: p.i, e: o.e }, ws); }
     else if (o.t === 'pop') this.snack(ws, p, o);
+    else if (o.t === 'wear') this.dress(ws, p, o);
     else if (o.t === 'ride') this.ride(ws, p, o);
     else if (o.t === 'sky') this.weather(p, o);
     else if (o.t === 'star') this.score(p, o);
@@ -62,16 +63,19 @@ export class Park extends DurableObject {
     const L = [...this.dirty]; this.dirty.clear(); if (!L.length) return; const b = new Uint8Array(1 + L.length * SIZE); b[0] = BATCH; L.forEach(([ws, p], i) => { b.set(p.m, 1 + i * SIZE); this.save(ws, p); });
     for (const [ws, p] of this.P) if (p.hi && !(L.length === 1 && L[0][0] === ws)) this.put(ws, b.buffer);
   }
-  view(p) { return { i: p.i, k: p.k, n: p.n, c: p.c || 0, r: p.r || 0, m: p.m ? [...p.m] : 0 }; }
+  view(p) { return { i: p.i, k: p.k, n: p.n, c: p.c || 0, w: p.w || 0, r: p.r || 0, m: p.m ? [...p.m] : 0 }; }
   // 同じ名前の人がいたら番号を付ける
   name(p, n) { const used = new Set([...this.P.values()].filter(q => q !== p).map(q => q.n)); let t = n, c = 1; while (used.has(t)) t = n + ' ' + ++c; p.n = t; }
   hello(ws, p, o) {
-    const n = nameFix(o.n); if (p.hi || !okKind(o.k) || !n) return; p.k = o.k; p.c = o.c && okTub(o.c) ? o.c : 0; this.name(p, n); p.hi = 1; this.save(ws, p); const now = Date.now();
+    const n = nameFix(o.n); if (p.hi || !okKind(o.k) || !n) return; p.k = o.k; p.c = o.c && okTub(o.c) ? o.c : 0; p.w = this.worn(o.w); this.name(p, n); p.hi = 1; this.save(ws, p); const now = Date.now();
     this.put(ws, JSON.stringify({ t: 'hi', i: p.i, g: p.g, n: p.n, s: now, b: this.born, cap: CAP, sky: p.g[0] === 'f' ? this.sky || { h: 12.5, w: 'sun', f: 1, at: now - 6e4 } : 0, top: this.best(), sf: { l: this.crew.view(), top: this.crew.best() }, l: [...this.P].filter(([w, q]) => q.hi && w !== ws).map(([, q]) => this.view(q)) }));
     this.tell({ t: 'in', p: this.view(p), q: p.back }, ws); p.back = 1;
   }
   // ポップコーン。首から下げている物と、買った・ひとくち食べたことを伝える。値段や残りは、買った人の画面が数える
   snack(ws, p, o) { if (!okTub(o.b)) return; p.c = o.b; this.save(ws, p); this.tell({ t: 'pop', i: p.i, b: p.c, e: o.e === ATE || o.e === GOT ? o.e : 0 }, ws); }
+  // 着がえ。身につけている物と、いま買った物（b）を伝える。持っているかどうかは、着がえた人の画面が見分ける
+  worn(w) { return w && okWear(w) && w.some(n => n) ? w : 0; }
+  dress(ws, p, o) { if (!okWear(o.w)) return; p.w = this.worn(o.w); this.save(ws, p); this.tell({ t: 'wear', i: p.i, w: p.w, b: Number.isInteger(o.b) && o.b > 0 && o.b < 1000 ? o.b : 0 }, ws); }
   // 乗り物。先に乗っている人がいれば動きをそろえ、空いている席へ
   ride(ws, p, o) {
     if (!o.r) { if (!p.r) return; p.r = 0; this.save(ws, p); return this.tell({ t: 'ride', i: p.i, r: 0 }); } if (!RIDES.includes(o.r) || !num(o.h, -1e6, 1e6)) return; this.duel.left(p.i, 'ride');

@@ -22,7 +22,7 @@ export const TASTE = [
 // 屋台：k 入れ物の形、f そこだけの味、c 車体の色。front() は、お客さんが立つ所
 export const STANDS = [
   { id: 'gate', n: '入園ゲート', x: 15, z: 132.8, ry: -.64, k: 0, f: 2, c: [.8, .2, .23] },
-  { id: 'gal', n: 'グランド・ガレリア', x: -3.6, z: 57.2, ry: .5, k: 1, f: 3, c: [.17, .43, .45] },
+  { id: 'gal', n: 'グランド・ガレリア', x: -3.7, z: 61.3, ry: .5, k: 1, f: 3, c: [.17, .43, .45] },
   { id: 'hub', n: '天球広場', x: 15, z: 38.6, ry: -.5, k: 2, f: 4, c: [.2, .27, .54] },
   { id: 'harbor', n: '帆影の港', x: -75, z: 88, ry: .7, k: 3, f: 5, c: [.2, .45, .66] },
   { id: 'forest', n: '霧嶺の森', x: -86.2, z: -75, ry: 1.45, k: 4, f: 6, c: [.3, .47, .3] },
@@ -137,7 +137,7 @@ function shapes(W) {
 // 入れ物を置く。t: 味、lv: 中身の量（0〜1）、いまの座標で
 function tubAt(W, k, t, x, y, z, ry, s, lv = 1) { const B = TUB[k], g = W.g; W.put('tub' + k, x, y, z, ry, s); W.putM('pheap', mmul(g.m, chain(T(x, y + (B.y - B.low * (1 - lv)) * s, z), RY(ry), S(B.w * s, .085 * s, B.d * s))), TASTE[t].c, B.w * s * 3.4); }
 export function popStands(W) {
-  const g = W.g, SG = W.signs; shapes(W); SG.board('pop', 'ポップコーン', 640, 132, { sub: 'STELLA  POPCORN', bg: '#7b1f2c', fg: '#ffe3a4', font: F.antique }); for (const f of new Set(STANDS.map(s => s.f))) SG.board('pop' + f, TASTE[f].n, 440, 92, { sub: 'この屋台だけの味', bg: '#fbf3df', fg: '#6a2a22', font: F.antique, sfont: F.gothic, edge: 1 }); W.clerks = []; W.popc = [];
+  const g = W.g, SG = W.signs; shapes(W); SG.board('pop', 'ポップコーン', 640, 132, { sub: 'STELLA  POPCORN', bg: '#7b1f2c', fg: '#ffe3a4', font: F.antique }); for (const f of new Set(STANDS.map(s => s.f))) SG.board('pop' + f, TASTE[f].n, 440, 92, { sub: 'この屋台だけの味', bg: '#fbf3df', fg: '#6a2a22', font: F.antique, sfont: F.gothic, edge: 1 }); W.clerks = W.clerks || []; W.popc = [];
   STANDS.forEach((s, i) => {
     W.use('pop-' + s.id, 60); g.push(chain(T(s.x, 0, s.z), RY(s.ry))); W.put('pwagon', 0, 0, 0); W.put('pwagonC', 0, 0, 0, 0, 1, s.c); W.solid(-1.2, -.6, 1.2, .68, 0, 3.4);
     g.at(0, 0, .05, 0, () => signQ(g, SG, 'pop', 0, 3.155, .053, 1.9, .39, 110, true)); signQ(g, SG, 'pop' + s.f, 0, .79, .428, 1.24, .259, 60);

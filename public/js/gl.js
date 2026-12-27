@@ -66,6 +66,7 @@ export class Prog {
   tex(n, t, k = 0) { const u = this.units[n]; if (u === undefined || !t) return this; gl.activeTexture(gl.TEXTURE0 + u + k); gl.bindTexture(t.target, t.t); gl.bindSampler(u + k, t.sampler || null); return this; }
   f(n, ...v) { const l = this.u[n]; if (l) gl['uniform' + v.length + 'f'](l, ...v); return this; }
   i(n, v) { const l = this.u[n]; if (l) gl.uniform1i(l, v); return this; }
+  i2(n, a, b) { const l = this.u[n]; if (l) gl.uniform2i(l, a, b); return this; }
   v4(n, a) { const l = this.u[n]; if (l) gl.uniform4fv(l, a); return this; }
   v3(n, a) { const l = this.u[n]; if (l) gl.uniform3fv(l, a); return this; }
   m(n, a) { const l = this.u[n]; if (l) gl.uniformMatrix4fv(l, false, a); return this; }

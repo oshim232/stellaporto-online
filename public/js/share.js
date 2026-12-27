@@ -27,6 +27,10 @@ export const okKind = k => typeof k === 'string' && /^[mpsa](0[1-9]|1[0-6])$/.te
 export const TUBS = 8, TASTES = 10, FULL = 15, ATE = 1, GOT = 2;
 export const okTub = v => v === 0 || (Array.isArray(v) && v.length === 3 && [TUBS, TASTES, FULL + 1].every((m, i) => Number.isInteger(v[i]) && v[i] >= 0 && v[i] < m));
 
+// 身につけている物：[頭, 目もと, 首もと, 背中, 服, 手, 肩のぬいぐるみ]。0 はなし、1〜 は goods.js の並びの番号（SLOTS は上限。品物を足すときのために、いまの数より多くしてある）。なにも付けていなければ 0
+export const SLOTS = [60, 30, 30, 30, 40, 40, 40], WEARS = SLOTS.length;
+export const okWear = v => v === 0 || (Array.isArray(v) && v.length === WEARS && v.every((n, i) => Number.isInteger(n) && n >= 0 && n <= SLOTS[i]));
+
 // 園の分け方。みんなの園は v1〜v8 を順に埋める。友だちだけの園は f- と合い言葉（招待リンクに入る）
 export const CAP = 24, PUBLIC = 8;
 export const STARS = ['ベガ', 'アルタイル', 'デネブ', 'スピカ', 'シリウス', 'カペラ', 'リゲル', 'アンタレス'];

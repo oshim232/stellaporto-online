@@ -1,5 +1,6 @@
 // いっしょに歩く人たち：届いた位置をなめらかにつなぎ、姿・しぐさ・乗車中の席・頭の上の名札を動かす
-import { SAY, WORDS, RIDES, nameCut, mime, okTub, F_JUMP } from './share.js';
+import { SAY, WORDS, RIDES, nameCut, mime, okTub, okWear, F_JUMP } from './share.js';
+import { seen } from './wear.js';
 import { LAST, again as anew } from './acts.js';
 import { PI, TAU, clamp, mix, norm, cross, smooth, xf } from './math.js';
 import { rel, turn } from './crowd.js';
@@ -19,11 +20,11 @@ export class Mates {
   bind(o) { this.a = o; this.W = o.W; this.PE = o.PE; this.PLR = o.PLR; for (const m of this.M.values()) { m.p = null; this.body(m); } } // 描画を組み立て直したあとも、同じ人たちを映す
   // 海の中や宇宙では人の一覧が入れ替わっているので、園のほうの一覧に入れる
   list() { const a = this.a; if (a) for (const d of [a.DV, a.SF]) if (d && d.home && (d.mode === 'sea' || d.mode === 'fly')) return d.home; return this.PE.list; }
-  body(m) { if (!this.PE) return; if (!m.p) { m.p = this.PE.add(m.k, { s: 1, hide: true, mate: 1, gr: 0, nod: 0 }); const L = this.list(); if (L !== this.PE.list) { this.PE.list.pop(); L.push(m.p); } } else if (m.p.kind !== m.k) this.PE.turn(m.p, m.k); m.p.pm = null; m.p.tub = m.c || 0; }
+  body(m) { if (!this.PE) return; if (!m.p) { m.p = this.PE.add(m.k, { s: 1, hide: true, mate: 1, gr: 0, nod: 0 }); const L = this.list(); if (L !== this.PE.list) { this.PE.list.pop(); L.push(m.p); } } else if (m.p.kind !== m.k) this.PE.turn(m.p, m.k); m.p.pm = null; m.p.tub = m.c || 0; m.p.wear = m.w || null; }
   tag(cls) { const e = document.createElement('div'), q = document.createElement('q'), b = document.createElement('b'); e.className = 'tg ' + cls; q.hidden = true; e.append(q, b); e.style.visibility = 'hidden'; this.root.append(e); return { e, q, b, on: false, see: 1, w: 0, dim: 1 }; }
   add(d, quiet) {
     let m = this.M.get(d.i); if (!m) { m = { i: d.i, S: [], x: 0, y: -99, z: 0, a: 0, v: 0, on: false, r: 0, act: '', actT: 0, sayT: 0, t: 0, away: false, ex: 0, ez: 0, lab: this.tag('') }; this.M.set(d.i, m); }
-    m.k = d.k; if (d.c !== undefined) m.c = okTub(d.c) ? d.c : 0; m.n = m.name = d.n; m.cut = nameCut(d.n); m.lab.b.textContent = m.name; m.lab.w = m.lab.b.offsetWidth || [...m.name].length * 12 + 20; m.lab.e.classList.toggle('new', !quiet); this.body(m); if (d.m) { const v = new DataView(new Uint8Array(d.m).buffer); m.S = []; this.put(m, { f: 0, x: v.getInt16(2) / 100, z: v.getInt16(4) / 100, y: v.getInt16(6) / 100, a: v.getUint8(8) / 256 * TAU, s: 0, at: 0 }); } this.ride(d.i, d.r); return m;
+    m.k = d.k; if (d.c !== undefined) m.c = okTub(d.c) ? d.c : 0; if (d.w !== undefined) m.w = d.w && okWear(d.w) ? seen(d.w) : null; m.n = m.name = d.n; m.cut = nameCut(d.n); m.lab.b.textContent = m.name; m.lab.w = m.lab.b.offsetWidth || [...m.name].length * 12 + 20; m.lab.e.classList.toggle('new', !quiet); this.body(m); if (d.m) { const v = new DataView(new Uint8Array(d.m).buffer); m.S = []; this.put(m, { f: 0, x: v.getInt16(2) / 100, z: v.getInt16(4) / 100, y: v.getInt16(6) / 100, a: v.getUint8(8) / 256 * TAU, s: 0, at: 0 }); } this.ride(d.i, d.r); return m;
   }
   drop(i) { const m = this.M.get(i); if (!m) return null; this.M.delete(i); m.lab.e.remove(); if (m.p && this.PE) for (const L of [this.PE.list, this.list()]) { const j = L.indexOf(m.p); if (j >= 0) L.splice(j, 1); } this.seats(); return m; }
   clear() { for (const i of [...this.M.keys()]) this.drop(i); if (this.self) this.self.e.style.visibility = 'hidden'; }

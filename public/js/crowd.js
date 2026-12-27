@@ -2,7 +2,8 @@
 // 歩く線は、壁・柵・木・ベンチ・水面に触れない場所だけを通るように、区間ごとに下調べして決める
 import { TAU, PI, clamp, mix, rng } from './math.js';
 import { STANDS } from './pop-stand.js';
-import { FULL } from './share.js';
+import { FULL, WEARS } from './share.js';
+import { GOODS, SLOT } from './goods.js';
 export const N = { // 名前: [x, z, ばらつき半径]
   s0: [0, 211, 5], s1: [0, 196, 6], s2: [0, 180, 6], g0: [0, 172, 2.2], g1: [0, 163, 2.2], gE: [11.8, 149, 1.6], gW: [-11.8, 149, 1.6], gE1: [8, 160.8, 1.1], gW1: [-8, 160.8, 1.1], gE2: [8.6, 138, 1.4], gW2: [-8.6, 138, 1.4], g2: [0, 134, 2.4], a0: [0, 126, 2.4], a1: [0, 108, 3], a2: [0, 90, 3], a3: [0, 72, 3], a4: [0, 54, 2.2], aE: [17, 90, 2], aW: [-17, 90, 2], aE2: [32, 89, 2.5], aW2: [-32, 89, 2.5],
   h0: [0, 40, 4], h8: [0, 27, 3], h1: [12, 13, 2.5], h2: [19, 0, 2.5], h3: [14, -14, 2.5], h4: [0, -19, 2.5], h5: [-14, -14, 2.5], h6: [-19, 0, 2.5], h7: [-12, 13, 2.5], hE: [39, 2, 3], hW: [-39, 2, 3], hN: [0, -33, 3], hNE: [30, -30, 3], hNW: [-29, -31, 3],
@@ -26,8 +27,11 @@ export class Crowd {
     M.s0.y = 0; const Q = [M.s0]; while (Q.length) { const a = Q.shift(); for (const e of a.to) { const b = e.a === a ? e.b : e.a; if (b.y !== null) continue; const l = Math.hypot(b.x - a.x, b.z - a.z), m = Math.ceil(l / .6); let y = a.y; for (let i = 1; i <= m; i++) { const h = W.groundAt(mix(a.x, b.x, i / m), mix(a.z, b.z, i / m), y, .7); if (h > -50) y = h; } b.y = y; Q.push(b); } }
     while (this.ag.length < n) { const g = R(), grp = g < .2 ? 1 : g < .56 ? 2 : g < .82 ? 3 : 4, lead = this.mk(false); lead.grp = [lead]; for (let i = 1; i < grp && this.ag.length < n; i++) { const f = this.mk(i >= 2 || (i === 1 && R() < .34)); f.lead = lead; f.off = FORM[i - 1].map(v => v + R.r(-.08, .08)); f.i = i; f.k = 1; lead.grp.push(f); } this.spawn(lead, true); }
     { const q = rng(77); for (const a of this.ag) if (q() < .16) { const s = q.pick(STANDS), t = q(); a.p.tub = [s.k, t < .5 ? s.f : t < .75 ? 0 : 1, q.i(5, FULL)]; } } // ポップコーンを下げている人
+    { const q = rng(91), G = (s, L) => { const w = new Array(WEARS).fill(0), k = q.pick(L); w[s] = GOODS[SLOT[s]].findIndex(g => g[0] === k) + 1; return w; }; for (const a of this.ag) if (q() < .15) { const t = q(); a.p.wear = t < .66 ? G(0, ['otter', 'fox', 'rabbit', 'bear', 'star', 'star', 'flower']) : G(5, ['bStar', 'bWhale', 'bHeart', 'flag']); } } // 園のグッズを身につけている人
     for (let i = 0; i < Math.round(n * .2); i++) { const p = pe.add(this.bag.sit.next(), { hide: true, pose: 'sit' }); this.sit.push({ p, spot: null }); } this.spots = []; W.spots.forEach((s, i) => { const h = (i * 7919 % 97) / 97; if (h < .62) this.spots.push({ x: s.p[0], z: s.p[2], y: s.p[1], ry: s.ry, o: h < .3 ? -.42 : .4, use: null }); if (h < .3) this.spots.push({ x: s.p[0], z: s.p[2], y: s.p[1], ry: s.ry, o: .42, use: null }); });
-    STAFF.forEach(([x, z, yaw, ps, y], i) => pe.add(i % 2 ? 'k02' : 'k01', { x, z, y: y || 0, yaw, pose: ps, staff: 1 })); for (const [i, c] of (W.clerks || []).entries()) c.p = pe.add(i % 2 ? 'k01' : 'k02', { x: c.x, z: c.z, y: 0, yaw: c.yaw, pose: '', staff: 1 }); // 係員と、ポップコーン屋台の店員
+    STAFF.forEach(([x, z, yaw, ps, y], i) => pe.add(i % 2 ? 'k02' : 'k01', { x, z, y: y || 0, yaw, pose: ps, staff: 1 })); for (const [i, c] of (W.clerks || []).entries()) c.p = pe.add(i % 2 ? 'k01' : 'k02', { x: c.x, z: c.z, y: c.y || 0, yaw: c.yaw, pose: '', staff: 1 }); // 係員と、店や屋台の店員
+    for (const d of W.dolls || []) pe.add(d.k, { x: d.x, y: d.y, z: d.z, yaw: d.yaw, s: d.s, t: d.t, seed: .4, gr: 0, nod: 0, doll: 1, man: d.man, wear: d.wear, room: d.room }); // 店に並ぶぬいぐるみと、着せたマネキン
+    for (const b of W.brow || []) pe.add(this.bag.big.next(), { x: b.x, y: b.y, z: b.z, yaw: b.yaw, pose: '', gr: 0, doll: 1, brow: 1, y0: b.yaw, room: b.room }); // 店の中で品物を見ている人
     this.rid = W.seats.filter((s, i) => n > 60 || i % 2 === 0).map(s => ({ ...s, p: pe.add(this.bag.sit.next(), { hide: true, pose: 'sit' }) })); // 乗り物に乗っている人
   }
   // 乗り物の人を座席に合わせる。e: 目の位置
@@ -103,7 +107,7 @@ export class Crowd {
       }
     }
     if (this.f % 40 === 1) { for (const s of this.sit) if (s.spot && Math.hypot(s.spot.x - pl[0], s.spot.z - pl[2]) > 95) { s.spot.use = null; s.spot = null; s.p.hide = true; } for (const q of this.spots) { if (q.use) continue; const d = Math.hypot(q.x - pl[0], q.z - pl[2]); if (d > 80 || (d < 26 && this.f > 60)) continue; const s = this.sit.find(s => !s.spot); if (!s) break; s.spot = q; q.use = s; const c = Math.cos(q.ry), n = Math.sin(q.ry), p = s.p; p.x = q.x + q.o * c - .05 * n; p.z = q.z - q.o * n - .05 * c; p.y = q.y; p.yaw = q.ry; p.hide = false; p.pm = null; } } for (const s of this.sit) { const p = s.p; p.t += dt; const d = rel(Math.atan2(-p.x, -190 - p.z) - p.yaw), up = this.show && Math.abs(d) < 1.5, k = Math.min(1, dt * 2); p.look = (p.look || 0) + ((up ? clamp(d, -1.05, 1.05) : Math.sin(p.t * .3 + p.seed * 9) * .5) - (p.look || 0)) * k; p.nod = (p.nod || 0) + ((up ? -.36 : 0) - (p.nod || 0)) * k; }
-    for (const p of this.pe.list) if (p.staff) { p.t += dt; if (p.left > 0 && (p.left -= dt) <= 0) p.pose = ''; const dx = pl[0] - p.x, dz = pl[2] - p.z, d = Math.hypot(dx, dz); p.look = d < 7 ? clamp(rel(Math.atan2(dx, dz) - p.yaw), -1.1, 1.1) * .8 : Math.sin(p.t * .4) * .3; }
+    for (const p of this.pe.list) if (p.brow) { if (p.d < 24) { p.t += dt; p.look = Math.sin(p.t * .37 + p.seed * 9) * .55; p.nod = .16 + .12 * Math.sin(p.t * .23 + p.seed * 5); p.yaw = p.y0 + .22 * Math.sin(p.t * .11 + p.seed * 7); } } else if (p.staff) { p.t += dt; if (p.left > 0 && (p.left -= dt) <= 0) p.pose = ''; const dx = pl[0] - p.x, dz = pl[2] - p.z, d = Math.hypot(dx, dz); p.look = d < 7 ? clamp(rel(Math.atan2(dx, dz) - p.yaw), -1.1, 1.1) * .8 : Math.sin(p.t * .4) * .3; }
   }
 }
 const T1 = {}, NEAR = [], PLY = { p: { yaw: 0, sp: 0 }, ax: 0, az: 0, lim: 0, vx: 0, vz: 0 };

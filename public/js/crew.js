@@ -36,7 +36,7 @@ export class Crew {
   exit() { if (this.mode) { this.unlook(); this.hud(false); this.R.back(); this.R.dynLights = null; this.PE.list = this.home; this.home = null; this.mode = ''; if (!this.over && !this.F) this.send({ q: 'out' }); } this.F = null; this.drop(); }
   // 宇宙の側を片づけて、メモリーを返す
   drop() { if (!this.sp) return; const s = this.sp.sc; if (this.sc) { gl.deleteVertexArray(this.sc.vao); for (const b of this.sc.pts) { gl.deleteVertexArray(b.v); gl.deleteBuffer(b.b); } } gl.deleteBuffer(s.vb); gl.deleteBuffer(s.eb); for (const p of Object.values(this.P)) freeProg(p); this.fx.free(); this.stk.free(); if (this.neb) freeCube(this.neb); this.sp = this.sc = this.fx = this.stk = this.neb = null; }
-  dress() { this.seats.forEach((q, s) => { const p = this.cast[s]; if (p.kind !== q.k) this.PE.turn(p, q.k); p.mascot = q.k[0] === 'm' ? 1 : 0; p.pose = ''; }); this.chips(); }
+  dress() { this.seats.forEach((q, s) => { const p = this.cast[s]; if (p.kind !== q.k) this.PE.turn(p, q.k); p.mascot = q.k[0] === 'm' ? 1 : 0; p.pose = ''; const w = q.i && this.worn(q.i, q.i === this.id); p.wear = w ? [w[0], w[1], w[2], w[3], w[4], 0, 0] : null; p.wv = null; }); this.chips(); } // 買った服で乗りこむ。手の物と肩の物は、操縦のじゃまになるので外す
 
   // ============ 動く物の置き場 ============
   // 番号 k の物を、いまの場所に置く。置かれなかった物は、コマの終わりに片づける
