@@ -3,6 +3,7 @@
 // 眠るとメモリーの中身は消える。必要なことは、接続ごとの控え（attachment）と storage に残しておく
 import { DurableObject } from 'cloudflare:workers';
 import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, ATE, GOT, okAct, okKind, okTub, okWear, nameFix, unpack, inBox } from '../public/js/share.js';
+import { MAXPT } from '../public/js/wing-rules.js';
 import { Referee } from './duel.js';
 import { Fleet } from './crew.js';
 
@@ -14,7 +15,7 @@ const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, day = () => 
 
 export class Park extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.P = new Map(); this.dirty = new Map(); this.beat = 0; this.nx = 0; this.sky = this.top = null; this.skyT = 0; this.born = Date.now(); this.duel = new Referee(this); // ミニゲームの審判
+    super(ctx, env); this.P = new Map(); this.dirty = new Map(); this.beat = 0; this.nx = 0; this.sky = this.top = this.air = null; this.skyT = 0; this.born = Date.now(); this.duel = new Referee(this); // ミニゲームの審判
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
     let cut = ''; for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment(); if (!a) continue; if (a.v !== VER) { cut = a.g; try { ws.close(4010, 'version'); } catch { } continue; } // 置き直したあとも残っている、古い版の画面とは切る
@@ -22,7 +23,7 @@ export class Park extends DurableObject {
     }
     this.crew = new Fleet(this); // 星船の受付
     if (cut[0] === 'f' && !this.P.size) ctx.storage.deleteAll();
-    ctx.blockConcurrencyWhile(async () => { this.sky = await ctx.storage.get('sky') || null; this.top = await ctx.storage.get('top') || null; this.crew.top = await ctx.storage.get('crew') || null; });
+    ctx.blockConcurrencyWhile(async () => { this.sky = await ctx.storage.get('sky') || null; this.top = await ctx.storage.get('top') || null; this.air = await ctx.storage.get('air') || null; this.crew.top = await ctx.storage.get('crew') || null; });
   }
   async fetch(req) {
     const u = new URL(req.url), name = u.pathname.slice(1), sid = (u.searchParams.get('s') || '').slice(0, 24), ip = req.headers.get('x-visitor') || ''; let old = null, same = 0;
@@ -56,6 +57,7 @@ export class Park extends DurableObject {
     else if (o.t === 'ride') this.ride(ws, p, o);
     else if (o.t === 'sky') this.weather(p, o);
     else if (o.t === 'star') this.score(p, o);
+    else if (o.t === 'wing') this.score(p, o, 'air');
     else if (o.t === 'gm') this.duel.msg(p, o);
     else if (o.t === 'sf') this.crew.msg(p, o);
   }
@@ -68,7 +70,7 @@ export class Park extends DurableObject {
   name(p, n) { const used = new Set([...this.P.values()].filter(q => q !== p).map(q => q.n)); let t = n, c = 1; while (used.has(t)) t = n + ' ' + ++c; p.n = t; }
   hello(ws, p, o) {
     const n = nameFix(o.n); if (p.hi || !okKind(o.k) || !n) return; p.k = o.k; p.c = o.c && okTub(o.c) ? o.c : 0; p.w = this.worn(o.w); this.name(p, n); p.hi = 1; this.save(ws, p); const now = Date.now();
-    this.put(ws, JSON.stringify({ t: 'hi', i: p.i, g: p.g, n: p.n, s: now, b: this.born, cap: CAP, sky: p.g[0] === 'f' ? this.sky || { h: 12.5, w: 'sun', f: 1, at: now - 6e4 } : 0, top: this.best(), sf: { l: this.crew.view(), top: this.crew.best() }, l: [...this.P].filter(([w, q]) => q.hi && w !== ws).map(([, q]) => this.view(q)) }));
+    this.put(ws, JSON.stringify({ t: 'hi', i: p.i, g: p.g, n: p.n, s: now, b: this.born, cap: CAP, sky: p.g[0] === 'f' ? this.sky || { h: 12.5, w: 'sun', f: 1, at: now - 6e4 } : 0, top: this.best(), air: this.best('air'), sf: { l: this.crew.view(), top: this.crew.best() }, l: [...this.P].filter(([w, q]) => q.hi && w !== ws).map(([, q]) => this.view(q)) }));
     this.tell({ t: 'in', p: this.view(p), q: p.back }, ws); p.back = 1;
   }
   // ポップコーン。首から下げている物と、買った・ひとくち食べたことを伝える。値段や残りは、買った人の画面が数える
@@ -85,23 +87,25 @@ export class Park extends DurableObject {
   weather(p, o) {
     const now = Date.now(); if (p.g[0] !== 'f' || now - this.skyT < 700 || !num(o.h, 6, 21.5) || !WX.includes(o.w)) return; this.skyT = now; this.sky = { h: Math.round(o.h * 100) / 100, w: o.w, f: o.f ? 1 : 0, at: now }; this.ctx.storage.put('sky', this.sky); this.tell({ t: 'sky', i: p.i, ...this.sky });
   }
-  // 星すくいの得点。園ごとに、その日の上位を覚えておく。名前が入るので、日付が変わったら消す
-  best() { return this.top && this.top.d === day() ? this.top.l.slice(0, 5).map(q => ({ k: q.k, n: q.n, p: q.p })) : []; }
-  score(p, o) {
-    if (!num(o.p, 0, 2e5) || !num(o.c, 0, 500)) return; const d = day(); if (!this.top || this.top.d !== d) this.top = { d, l: [] };
+  // 星すくい（top）と、竜の冒険（air）の得点。園ごとに、その日の上位を覚えておく。名前が入るので、日付が変わったら消す
+  best(k = 'top') { const t = this[k]; return t && t.d === day() ? t.l.slice(0, 5).map(q => ({ k: q.k, n: q.n, p: q.p })) : []; }
+  // きょうの順位が、ひとつでも残っているか
+  held() { return !!(this.best().length || this.best('air').length || this.crew.best().length); }
+  score(p, o, k = 'top') {
+    if (!num(o.p, 0, k === 'air' ? MAXPT : 2e5) || !num(o.c, 0, 500)) return; const d = day(); if (!this[k] || this[k].d !== d) this[k] = { d, l: [] };
     // 1人1行で、いちばん良い点だけを残す。園の中では名前が重ならないので、つなぎ直した人は名前で見分ける
-    const same = v => (v.s && v.s === p.s) || v.n === p.n, L = this.top.l, q = { s: p.s, k: p.k, n: p.n, p: Math.round(o.p) }, now = q.p; for (const v of L) if (same(v)) q.p = Math.max(q.p, v.p);
-    const l = this.top.l = [...L.filter(v => !same(v)), q].sort((a, b) => b.p - a.p).slice(0, 10), r = l.indexOf(q) + 1; this.ctx.storage.put('top', this.top); this.tell({ t: 'star', i: p.i, p: now, r, top: this.best() });
+    const same = v => (v.s && v.s === p.s) || v.n === p.n, L = this[k].l, q = { s: p.s, k: p.k, n: p.n, p: Math.round(o.p) }, now = q.p; for (const v of L) if (same(v)) q.p = Math.max(q.p, v.p);
+    const l = this[k].l = [...L.filter(v => !same(v)), q].sort((a, b) => b.p - a.p).slice(0, 10), r = l.indexOf(q) + 1; this.ctx.storage.put(k, this[k]); this.tell({ t: k === 'air' ? 'wing' : 'star', i: p.i, p: now, r, top: this.best(k) });
   }
   gone(ws) {
     const p = this.P.get(ws); if (!p) return; this.P.delete(ws); this.dirty.delete(ws); if (p.hi) { this.duel.left(p.i); this.tell({ t: 'out', i: p.i }); if (this.crew.quit(p)) this.crew.tell(); }
-    if (this.P.size) return; const st = this.ctx.storage; if (p.g[0] !== 'f' && (this.best().length || this.crew.best().length)) return st.setAlarm((day() + 1) * 864e5 - 324e5); // きょうの順位があるうちは残し、日付が変わるときに消す
-    this.sky = this.top = this.crew.top = null; st.deleteAlarm(); st.deleteAll(); // 友だちだけの園は、だれもいなくなったら消す
+    if (this.P.size) return; const st = this.ctx.storage; if (p.g[0] !== 'f' && this.held()) return st.setAlarm((day() + 1) * 864e5 - 324e5); // きょうの順位があるうちは残し、日付が変わるときに消す
+    this.sky = this.top = this.air = this.crew.top = null; st.deleteAlarm(); st.deleteAll(); // 友だちだけの園は、だれもいなくなったら消す
   }
   webSocketClose(ws) { this.gone(ws); try { ws.close(1000, 'bye'); } catch { } }
   webSocketError(ws) { this.gone(ws); }
   async alarm() {
     const now = Date.now(); for (const [ws, p] of [...this.P]) { const a = this.ctx.getWebSocketAutoResponseTimestamp(ws), last = Math.max(p.at, p.seen || 0, a ? a.getTime() : 0); if (now - last > SILENT || (!p.hi && now - p.at > 2e4)) this.kick(ws, 4002, 'silent'); }
-    if (this.P.size) await this.ctx.storage.setAlarm(now + SWEEP); else if (!this.best().length && !this.crew.best().length) { this.top = this.crew.top = null; await this.ctx.storage.deleteAll(); }
+    if (this.P.size) await this.ctx.storage.setAlarm(now + SWEEP); else if (!this.held()) { this.top = this.air = this.crew.top = null; await this.ctx.storage.deleteAll(); }
   }
 }

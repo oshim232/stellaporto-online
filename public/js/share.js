@@ -38,7 +38,7 @@ export const okPark = s => /^v[1-8]$/.test(s) || /^f-[a-z2-9]{10}$/.test(s);
 export const parkName = s => s[0] === 'v' ? STARS[+s.slice(1) - 1] + 'の園' : '友だちだけの園';
 
 // 乗り物。席の番号はサーバーが決める
-export const RIDES = ['mono', 'coaster', 'ferris', 'crsl', 'swings', 'spin', 'ship', 'cups', 'octo', 'drop', 'dive', 'crew'];
+export const RIDES = ['mono', 'coaster', 'ferris', 'crsl', 'swings', 'spin', 'ship', 'cups', 'octo', 'drop', 'dive', 'crew', 'wing'];
 
 // 園の時計（秒）。乗り物・水面・花火の動きを全員でそろえる。6時間でひと回りする
 export const LOOP = 21600, clock = ms => (ms / 1000 + 1700) % LOOP;
@@ -54,7 +54,7 @@ export const WX = ['sun', 'cloud', 'rain'];
 // 位置のデータ（12バイト）。先頭は、画面→サーバーでは MOVE、サーバー→画面では人の番号
 // [番号 u8, 印 u8, x i16, z i16, y i16（センチ）, 向き u8, 速さ u8（1/20 m/s）, 時刻 u16（ミリ秒の下16ビット）]
 export const MOVE = 1, BATCH = 2, SIZE = 12, F_RUN = 1, F_JUMP = 2;
-export const BOX = { x0: -240, x1: 240, z0: -236, z1: 268, y0: -6, y1: 70 };
+export const BOX = { x0: -240, x1: 240, z0: -236, z1: 268, y0: -6, y1: 200 };
 const TAU = Math.PI * 2, lim = (v, a, b) => v < a ? a : v > b ? b : v;
 export function pack(v, o, id, m) { v.setUint8(o, id); v.setUint8(o + 1, m.f); v.setInt16(o + 2, Math.round(lim(m.x, BOX.x0, BOX.x1) * 100)); v.setInt16(o + 4, Math.round(lim(m.z, BOX.z0, BOX.z1) * 100)); v.setInt16(o + 6, Math.round(lim(m.y, BOX.y0, BOX.y1) * 100)); v.setUint8(o + 8, Math.round(((m.a % TAU) + TAU) % TAU / TAU * 256) & 255); v.setUint8(o + 9, lim(Math.round(m.s * 20), 0, 255)); v.setUint16(o + 10, m.t & 65535); }
 export function unpack(v, o) { return { id: v.getUint8(o), f: v.getUint8(o + 1), x: v.getInt16(o + 2) / 100, z: v.getInt16(o + 4) / 100, y: v.getInt16(o + 6) / 100, a: v.getUint8(o + 8) / 256 * TAU, s: v.getUint8(o + 9) / 20, t: v.getUint16(o + 10) }; }

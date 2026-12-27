@@ -37,9 +37,9 @@ export class Net {
     if (o.t === 'in') { this.n++; this.lt = 0; this.last = null; } else if (o.t === 'out') this.n--; this.on.msg(o); // 新しく来た人に、すぐ自分の居場所を知らせる
   }
   // 自分の位置。動いているあいだだけ、決まった間隔で送る
-  move(p, a, s, run) {
+  move(p, a, s, run, leap = 6) { // leap: 1回でこれより遠くへ動いたら、飛び移ったとみなす
     if (this.state !== 'on') return; const t = performance.now(), l = this.last, far = l ? Math.hypot(p[0] - l.x, p[2] - l.z, p[1] - l.y) : 9, dt = t - this.lt; if (l && !this.jump) { const da = Math.abs(((a - l.a) % 6.2832 + 9.4248) % 6.2832 - 3.1416), stop = s < .05 && l.s >= .05; if (far < .03 && da < .06 && !stop) return; if (dt < (this.n ? stop || l.s < .05 ? 90 : GAP : LONE)) return; }
-    if (l && far > 6) this.jump = true; const m = { x: p[0], y: p[1], z: p[2], a, s, f: (run ? F_RUN : 0) | (this.jump ? F_JUMP : 0), t: Math.floor(this.now()) }, b = new ArrayBuffer(SIZE); pack(new DataView(b), 0, MOVE, m); if (this.ws && this.ws.readyState === 1) { this.ws.send(b); this.last = m; this.lt = t; this.jump = false; }
+    if (l && far > leap) this.jump = true; const m = { x: p[0], y: p[1], z: p[2], a, s, f: (run ? F_RUN : 0) | (this.jump ? F_JUMP : 0), t: Math.floor(this.now()) }, b = new ArrayBuffer(SIZE); pack(new DataView(b), 0, MOVE, m); if (this.ws && this.ws.readyState === 1) { this.ws.send(b); this.last = m; this.lt = t; this.jump = false; }
   }
 }
 // 下16ビットだけの時刻を、今に近い元の時刻へ戻す

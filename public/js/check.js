@@ -16,7 +16,7 @@ class One { // 1人分の接続
   // 条件に合う知らせが届くまで待つ
   wait(f, ms = 9000) { return new Promise((ok, no) => { const q = { f, ok, no }; this.ask.push(q); setTimeout(() => { if (this.ask.includes(q)) { this.ask = this.ask.filter(x => x !== q); no(new Error('返事が届きませんでした')); } }, ms); this.look(); }); }
   send(o) { this.w.send(JSON.stringify(o)); }
-  move(x, z) { const b = new ArrayBuffer(SIZE); pack(new DataView(b), 0, MOVE, { x, y: 0, z, a: 1, s: 1.4, f: 0, t: Math.floor(Date.now()) }); this.w.send(b); }
+  move(x, z, y = 0) { const b = new ArrayBuffer(SIZE); pack(new DataView(b), 0, MOVE, { x, y, z, a: 1, s: 1.4, f: 0, t: Math.floor(Date.now()) }); this.w.send(b); }
   close() { try { this.w.close(1000, 'bye'); } catch (_) { } }
 }
 const must = (c, t) => { if (!c) throw new Error(t); };
@@ -34,6 +34,7 @@ let A, B, a, b, line = false; const STEPS = [
     const p = await A.wait(gm('pon')), q = await B.wait(gm('pon')); must(p.w === 0 && q.w === 0 && p.v.join() === q.v.join(), '勝ち負けがそろいません'); A.send({ t: 'gm', q: 'bye' }); await B.wait(gm('over'));
   }],
   ['同じ乗り物で、席が分かれる', async () => { A.send({ t: 'ride', r: 'ferris', h: 1.5 }); const p = await B.wait(o => o.t === 'ride' && o.i === a.i && o.r); B.send({ t: 'ride', r: 'ferris', h: 9 }); const q = await A.wait(o => o.t === 'ride' && o.i === b.i && o.r); must(p.r[1] !== q.r[1] && p.r[2] === q.r[2], '席か動きがそろいません'); }],
+  ['竜で飛ぶ高さと点数が届く', async () => { A.move(-60, 20, 130); const o = await B.wait(o => o.t === 'at' && o.l.some(m => m.id === a.i && m.y > 100)), m = o.l.find(m => m.id === a.i); must(Math.abs(m.y - 130) < .02, '高さがずれています'); A.send({ t: 'wing', p: 4321, c: 3 }); const q = await B.wait(o => o.t === 'wing' && o.i === a.i); must(q.p === 4321 && q.r === 1 && q.top.length === 1, '順位が違います'); A.move(11, 45.6); }],
   ['星船の待合室で、2人がそろう', async () => { const sf = q => o => o.t === 'sf' && o.q === q; A.send({ t: 'sf', q: 'in', lv: 0 }); await B.wait(o => sf('w')(o) && o.l.length === 1 && o.l[0].l[0][0] === a.i); B.send({ t: 'sf', q: 'in' }); const o = await A.wait(o => sf('w')(o) && o.l.length === 1 && o.l[0].l.length === 2); must(new Set(o.l[0].l.map(q => q[1])).size === 2, '席が重なりました'); B.send({ t: 'sf', q: 'out' }); }],
   ['星船が出発して、様子が届く', async () => { const sf = q => o => o.t === 'sf' && o.q === q; A.send({ t: 'sf', q: 'go' }); const g = await A.wait(sf('go'), 9000); must(g.seats.length === 6 && g.seats.filter(s => s.i).length === 1, '席の数が違います'); const s = await A.wait(sf('s'), 9000), n = A.box.length; must(s.h === 100, '船の力が違います'); await rest(1000); const k = A.box.slice(n).filter(sf('s')).length; A.send({ t: 'sf', q: 'out' }); must(k > 5, '様子が続けて届きません'); return `1秒に${k}回`; }],
   ['時刻を変えると、2人ともそろう', async () => { A.send({ t: 'sky', h: 20.5, w: 'sun', f: 1 }); await A.wait(o => o.t === 'sky' && o.h === 20.5); await B.wait(o => o.t === 'sky' && o.h === 20.5); }],

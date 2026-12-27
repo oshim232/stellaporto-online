@@ -1,4 +1,4 @@
-// 園の電光掲示板。星すくい潜水艇の前では、きょうの上位5人を、天文台のドームでは、星船の上位チームと乗組員の募集を、LED の点の集まりとして映す。
+// 園の電光掲示板。星すくい潜水艇と星竜の止まり木の前では、きょうの上位5人を、天文台のドームでは、星船の上位チームと乗組員の募集を、LED の点の集まりとして映す。
 // 門と枠は園の造形に入れ、光る面だけを別に描く。中身が変わったときだけ、小さな絵（1画素＝LED 1つ）を描き直す
 import { gl, Prog, tex, mipmap } from './gl.js';
 import { FRAME, UTIL } from './glsl.js';
@@ -6,7 +6,7 @@ import { star, finial } from './arch.js';
 import { signQ } from './signs.js';
 import { T, RY, chain } from './math.js';
 const LW = 352, LH = 138, ROW = 24, STEP = 18, TICK = 118, TW = 1024, TH = 256, TY = 144; // LED の数、1位の行の始まり、行の間隔、流れる文字の行、下絵の大きさ、下絵の中で流れる文字を置く所
-const NAVY = [.13, .2, .36], GOLD = [1, .92, .72], PITCH = .018, ID = [131, 135, 137]; // ID: 動きを表す番号の空き（乗り物は下から、人は255から140まで）。掲示板の種類ごと：0 星すくいの順位・1 星船の上位チーム・2 乗組員の募集
+const NAVY = [.13, .2, .36], GOLD = [1, .92, .72], PITCH = .018, ID = [131, 135, 137, 130]; // ID: 動きを表す番号の空き（乗り物は下から、人は255から140まで）。掲示板の種類ごと：0 星すくいの順位・1 星船の上位チーム・2 乗組員の募集・3 竜乗りの順位
 
 // ============ 造形 ============
 // 光る面を1枚置く（いまの座標で、中心 x,y、+z 向き）。t: 掲示板の種類
@@ -56,20 +56,20 @@ export class Board {
   }
   // get: いま映す内容を返す関数。{ park, solo, day, list: [{ k, n, p, me }] }
   update(dt, get) {
-    this.at += dt; this.wt += dt; if (this.wt < .4 || !this.n) return; this.wt = 0; const v = get(), key = JSON.stringify(v); if (key === this.key) return; const L = this.old, same = L && L.park === v.park && L.day === v.day && this.kind < 2; this.key = key; this.old = v; this.last = v;
+    this.at += dt; this.wt += dt; if (this.wt < .4 || !this.n) return; this.wt = 0; const v = get(), key = JSON.stringify(v); if (key === this.key) return; const L = this.old, same = L && L.park === v.park && L.day === v.day && this.kind !== 2; this.key = key; this.old = v; this.last = v;
     this.row = same ? v.list.findIndex(q => !L.list.some(o => o.n === q.n && o.p === q.p)) : -1; this.at = 0; this.paint(v); // 新しく入った人の行を、しばらくまたたかせる
-    if (document.fonts && document.fonts.load) { const s = (this.kind === 2 ? v.l.map(q => q[1]).join('') : this.kind ? v.list.map(q => q.m.map(m => m[1]).join('')).join('') : v.list.map(q => q.n).join('')) + (v.park || '') + this.words(v) + '本日のランキング上位チームほか人やさしいふつうむずかしい自分の記録点月日星船オーロラ号乗組員募集中飛行空席操縦前砲左右盾修理'; document.fonts.load('700 16px "Zen Kaku Gothic New"', s).then(f => { if (f.length && this.key === key && gl) this.paint(v); }, () => { }); }
+    if (document.fonts && document.fonts.load) { const s = (this.kind === 2 ? v.l.map(q => q[1]).join('') : this.kind === 1 ? v.list.map(q => q.m.map(m => m[1]).join('')).join('') : v.list.map(q => q.n).join('')) + (v.park || '') + this.words(v) + '本日のランキング竜乗り上位チームほか人やさしいふつうむずかしい自分の記録点月日星船オーロラ号乗組員募集中飛行空席操縦前砲左右盾修理'; document.fonts.load('700 16px "Zen Kaku Gothic New"', s).then(f => { if (f.length && this.key === key && gl) this.paint(v); }, () => { }); }
   }
   words(v) {
     if (this.kind === 2) return v.l.length ? v.st === 'c' ? '★　まもなく出発します　★　乗組員は、席へ移ります　' : `★　${v.l.length < 6 ? `あと${6 - v.l.length}人　★　そろわなくても、CPUの仲間が手伝います` : '6人そろいました'}　★　受付で「乗組員に加わる」を押してください　` : `★　${v.f ? 'いま、星船が飛んでいます。途中からでも乗れます' : '乗組員を待っています'}　★　受付で「乗組員に加わる」を押すと、ここに名前が出ます　★　1人でも、CPUの仲間と飛べます　`;
-    if (this.kind) { const a = v.list[0], n = a && a.m[0][1]; return (a ? `★　いまの1位は ${n || 'ひみつのチーム'}${n && !v.solo ? 'さん' : ''}${a.n > 1 ? `と仲間たち（${a.n}人）` : ''} ${num(a.p)}点　` : '★　きょうの記録は、まだありません　') + '★　力を合わせて、星くいから星を取り返そう　★　順位は、毎日 0時に新しくなります　'; }
-    const a = v.list[0], s = v.solo ? 'きょう、この端末で「ひとりで歩く」を選んで遊んだ記録です' : '海に落ちた星をすくって、上位5人をめざそう'; return (a ? `★　いまの1位は ${a.n}${v.solo || a.n[0] === '（' ? ' ' : 'さん '}${num(a.p)}点　★　${s}　` : `★　きょうの記録は、まだありません　★　${v.solo ? s : '最初の1位になろう'}　`) + '★　順位は、毎日 0時に新しくなります　';
+    if (this.kind === 1) { const a = v.list[0], n = a && a.m[0][1]; return (a ? `★　いまの1位は ${n || 'ひみつのチーム'}${n && !v.solo ? 'さん' : ''}${a.n > 1 ? `と仲間たち（${a.n}人）` : ''} ${num(a.p)}点　` : '★　きょうの記録は、まだありません　') + '★　力を合わせて、星くいから星を取り返そう　★　順位は、毎日 0時に新しくなります　'; }
+    const a = v.list[0], s = v.solo ? 'きょう、この端末で「ひとりで歩く」を選んで遊んだ記録です' : this.kind === 3 ? '北斗の七つの灯を取り返して、上位5人をめざそう' : '海に落ちた星をすくって、上位5人をめざそう'; return (a ? `★　いまの1位は ${a.n}${v.solo || a.n[0] === '（' ? ' ' : 'さん '}${num(a.p)}点　★　${s}　` : `★　きょうの記録は、まだありません　★　${v.solo ? s : '最初の1位になろう'}　`) + '★　順位は、毎日 0時に新しくなります　';
   }
   txt(s, x, y, col, px = 16, al = 'left', max) { const c = this.c; c.font = `700 ${px}px ${GO}`; c.textAlign = al; c.fillStyle = col; c.fillText(s, x, y, max); return Math.min(max || 1e9, c.measureText(s).width); }
   // 丸い顔。x y: まん中、d: 直径
   head(k, x, y, d) { const c = this.c, id = k ? 'mpsa'.indexOf(k[0]) * 16 + +k.slice(1) - 1 : -1; c.save(); c.beginPath(); c.arc(x, y, d / 2, 0, 7); c.fillStyle = '#8a8470'; c.fill(); if (id >= 0 && this.ok) { c.clip(); c.drawImage(this.img, id % 8 * 112 + 6, Math.floor(id / 8) * 112 + 6, 100, 100, x - d / 2, y - d / 2, d, d); } c.restore(); }
   paint(v) {
-    const c = this.c; c.fillStyle = '#000'; c.fillRect(0, 0, TW, TH); c.textBaseline = 'middle'; [this.stars, this.teams, this.wanted][this.kind].call(this, v, c);
+    const c = this.c; c.fillStyle = '#000'; c.fillRect(0, 0, TW, TH); c.textBaseline = 'middle'; [this.stars, this.teams, this.wanted, this.stars][this.kind].call(this, v, c);
     const s = this.words(v); c.font = `700 15px ${GO}`; const w = Math.min(TW - 2, c.measureText(s).width); this.txt(s, 0, TY + 9.5, '#ff6a3c', 15, 'left', TW - 2); this.len = Math.max(LW, Math.ceil(w));
     if (!gl) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.cv); mipmap(this.t);
   }
@@ -78,8 +78,8 @@ export class Board {
   rank(i, q, c) { const y = ROW + i * STEP, m = y + STEP / 2; c.fillStyle = q ? RANKC[i] : '#33414a'; c.beginPath(); c.roundRect ? c.roundRect(3, y + 1, 16, 16, 3) : c.rect(3, y + 1, 16, 16); c.fill(); this.txt(i + 1, 11, m + .5, '#000', 14, 'center'); if (!q) { c.fillStyle = '#33414a'; for (let x = 28; x < 230; x += 9) c.fillRect(x, m, 5, 1); c.fillRect(300, m, 32, 1); } return m; }
   // 点数を右に書き、使った幅を返す
   pts(p, m, c) { const w = this.txt('点', LW - 3, m + 1, '#5fd98a', 12, 'right'); this.txt(num(p), LW - 5 - w, m + .5, '#8bffae', 16, 'right'); c.font = `700 16px ${GO}`; return c.measureText(num(p)).width + w + 5; }
-  // 星すくいの上位5人
-  stars(v, c) { this.top(v, c, v.solo ? 'きょうの自分の記録' : '本日のランキング'); for (let i = 0; i < 5; i++) { const q = v.list[i], m = this.rank(i, q, c); if (!q) continue; this.head(q.k, 31, m, 16.8); const w = this.pts(q.p, m, c); this.txt(q.n, 43, m + .5, q.me ? '#ffe25a' : i ? '#f2f6ff' : '#fff3c8', 16, 'left', LW - 47 - w); } }
+  // 星すくいと、竜の冒険の上位5人
+  stars(v, c) { this.top(v, c, v.solo ? 'きょうの自分の記録' : this.kind ? '本日の竜乗り' : '本日のランキング'); for (let i = 0; i < 5; i++) { const q = v.list[i], m = this.rank(i, q, c); if (!q) continue; this.head(q.k, 31, m, 16.8); const w = this.pts(q.p, m, c); this.txt(q.n, 43, m + .5, q.me ? '#ffe25a' : i ? '#f2f6ff' : '#fff3c8', 16, 'left', LW - 47 - w); } }
   // 星船の上位チーム。顔をならべ、先頭の人の名前を書く
   teams(v, c) { this.top(v, c, v.solo ? '星船　自分の記録' : '星船　本日の上位チーム'); for (let i = 0; i < 5; i++) { const q = v.list[i], m = this.rank(i, q, c); if (!q) continue; const L = q.m.slice(0, 6); L.forEach((p, j) => { const x = 30 + (L.length - 1 - j) * 9.5; this.head(L[L.length - 1 - j][0], x, m, 15); }); const w = this.pts(q.p, m, c), lw = this.txt(q.lv, LW - 6 - w, m + 1, '#7fdcff', 11, 'right'), x = 41 + (L.length - 1) * 9.5; this.txt((L[0][1] || '（表示していません）') + (q.n > 1 ? ` ほか${q.n - 1}人` : ''), x, m + .5, q.me ? '#ffe25a' : i ? '#f2f6ff' : '#fff3c8', 14, 'left', LW - 10 - w - lw - x); } }
   // 乗組員の募集。6つの席と、座っている人

@@ -11,7 +11,7 @@ import { PI, TAU, clamp, mix, mmul, minv, perspective, ortho, lookDir, norm, cro
 export const TIERS = ['mini', 'low', 'mid', 'high'];
 export const QUAL = {
   mini: { scale: .5, maxPix: .7e6, dpr: 1, sh: 768, shd: 'd16', SHQ: 1, SHN: 3, AOS: 1, AOT: 2, SSR: 0, VOL: 0, LMAX: 8, bloom: 4, dome: 384, cnoise: 32, csteps: 24, tiles: 4, mat: 128, nrm: 128, probe: 64, refl: .25, det: .5, volDirs: 24, vsh: 512, vol: [112, 12, 132], gmap: 768, sgn: .4, leaf: 128, seg: .5, bevel: 9, nodet: 1, ppl: 36, cell: 1.5, every1: 2, vcap: 9e5, icap: 2.16e6 },
-  low: { scale: .62, maxPix: 1.4e6, dpr: 1.75, sh: 1024, shd: 'd16', SHQ: 1, SHN: 5, AOS: 1, AOT: 3, SSR: 1, VOL: 4, LMAX: 12, bloom: 5, dome: 512, cnoise: 48, csteps: 30, tiles: 5, mat: 256, nrm: 256, probe: 64, refl: .28, det: .8, volDirs: 32, vsh: 768, vol: [160, 16, 176], gmap: 1024, sgn: .5, leaf: 256, seg: .6, bevel: .5, ppl: 90, cell: 1.2, every1: 2, vcap: 1.6e6, icap: 3.55e6 },
+  low: { scale: .62, maxPix: 1.4e6, dpr: 1.75, sh: 1024, shd: 'd16', SHQ: 1, SHN: 5, AOS: 1, AOT: 3, SSR: 1, VOL: 4, LMAX: 12, bloom: 5, dome: 512, cnoise: 48, csteps: 30, tiles: 5, mat: 256, nrm: 256, probe: 64, refl: .28, det: .8, volDirs: 32, vsh: 768, vol: [160, 16, 176], gmap: 1024, sgn: .5, leaf: 256, seg: .6, bevel: .5, ppl: 90, cell: 1.2, every1: 2, vcap: 1.62e6, icap: 3.6e6 },
   mid: { scale: .66, maxPix: 1.6e6, dpr: 1.75, sh: 1152, shd: 'd16', SHQ: 2, SHN: 5, AOS: 1, AOT: 4, SSR: 1, VOL: 5, LMAX: 16, bloom: 5, dome: 640, cnoise: 64, csteps: 40, tiles: 7, mat: 320, nrm: 256, probe: 64, refl: .4, det: .85, volDirs: 48, vsh: 768, vol: [168, 16, 196], gmap: 1024, sgn: .55, leaf: 256, seg: .75, bevel: .25, ppl: 110, cell: 1.1, every1: 2, vcap: 1.74e6, icap: 4.03e6 },
   high: { scale: .8, maxPix: 3.2e6, dpr: 2, sh: 2048, shd: 'd16', SHQ: 2, SHN: 9, AOS: 2, AOT: 4, SSR: 1, VOL: 10, LMAX: 16, bloom: 6, dome: 1024, cnoise: 96, csteps: 56, tiles: 8, mat: 768, nrm: 512, probe: 96, refl: .5, det: 1.4, volDirs: 64, vsh: 1024, vol: [224, 22, 264], gmap: 1536, sgn: 1, leaf: 512, seg: 1, bevel: 0, ppl: 170, cell: 1, every1: 1, vcap: 1.8e6, icap: 4.33e6 },
 };
@@ -108,7 +108,7 @@ export class Renderer {
 
   // 可視リスト作成。view: {pl, eye, det, lod, cls, shadow}
   list(v) {
-    const S = this.sc, L = { op: [], leaf: [], glass: [], ground: [], iop: [], ileaf: [], iglass: [] }, e = v.eye, dk = this.q.det * (v.dk || 1);
+    const S = this.sc, L = { op: [], leaf: [], glass: [], ground: [], iop: [], ileaf: [], iglass: [] }, e = v.eye, dk = this.q.det * (v.dk || 1) * (this.thin || 1); // thin: 高い所を飛ぶあいだ、遠くの細かい物を減らす割合
     for (const c of S.chunks) {
       const dx = Math.max(c.lo[0] - e[0], 0, e[0] - c.hi[0]), dy = Math.max(c.lo[1] - e[1], 0, e[1] - c.hi[1]), dz = Math.max(c.lo[2] - e[2], 0, e[2] - c.hi[2]), d = Math.hypot(dx, dy, dz);
       if (v.nodetail && c.det) continue; if (c.far && d > c.far * dk) continue; if (v.min && c.hi[0] - c.lo[0] + c.hi[1] - c.lo[1] + c.hi[2] - c.lo[2] < v.min) continue; if (c.cls === 'glass' && v.noglass) continue; if (!this.vis(v.pl, c.lo, c.hi, v.np || 6)) continue; L[c.cls].push([d, c]);
@@ -144,7 +144,7 @@ export class Renderer {
 
   // --- 影 ---
   casFit(i, eye, fwd) {
-    const c = this.cas[i], L = this.L.light, ctr = i === 3 ? this.cas[3].c : [eye[0] + fwd[0] * c.off, i ? 6 : eye[1] * .6, eye[2] + fwd[2] * c.off]; const V0 = lookDir([0, 0, 0], mul(L, -1), Math.abs(L[1]) > .98 ? [0, 0, 1] : [0, 1, 0]);
+    const c = this.cas[i], L = this.L.light, ctr = i === 3 ? this.cas[3].c : i === 0 && this.focus ? this.focus : [eye[0] + fwd[0] * c.off, i ? 6 : eye[1] * .6, eye[2] + fwd[2] * c.off]; const V0 = lookDir([0, 0, 0], mul(L, -1), Math.abs(L[1]) > .98 ? [0, 0, 1] : [0, 1, 0]);
     let x = V0[0] * ctr[0] + V0[4] * ctr[1] + V0[8] * ctr[2], y = V0[1] * ctr[0] + V0[5] * ctr[1] + V0[9] * ctr[2], z = V0[2] * ctr[0] + V0[6] * ctr[1] + V0[10] * ctr[2]; x = Math.round(x / c.tx) * c.tx; y = Math.round(y / c.tx) * c.tx; const V = V0.slice(); V[12] = -x; V[13] = -y; V[14] = -z; c.vp = mmul(ortho(-c.r, c.r, -c.r, c.r, -350, 350), V); c.m = mmul(this.shift, c.vp); c.ctr = ctr;
   }
   casDraw(i, dyn) {
@@ -221,10 +221,10 @@ export class Renderer {
     this.upload(); if (this.home) { if (this.sunDirty) { this.staticShadow(); this.sunDirty = false; } } else if (this.sunDirty) { this.staticShadow(); this.bounce(); this.sunDirty = false; if (this.irrNow) { this.irradiance(); this.irrNow = 0; } if (this.pend) { this.irradiance(); this.captureProbes(false); this.pend = 0; this.irrT = 1; } }
     if (!this.home && this.irrT !== undefined && !sky.job && this.skyFade === undefined) { this.irradiance(); this.captureProbes(false); this.irrT = undefined; } if (this.pjob && !this.home) { const r = this.pjob.next(); if (r.done) this.pjob = null; }
     // 影
-    for (let i = 0; i < 3; i++) { const c = this.cas[i]; let go = i < 2 && !(i === 1 && q.every1 > 1 && this.frameNo % 2 && c.c) && !(i === 0 && this.eco && !(this.frameNo % 2) && c.c); if (i === 2) go = !c.c || len(sub(c.c, cam.p)) > 9; if (go) { this.casFit(i, cam.p, fwd); c.c = cam.p.slice(); this.casDraw(i, i < 2); } }
+    for (let i = 0; i < 3; i++) { const c = this.cas[i]; let go = i < 2 && !(i === 1 && q.every1 > 1 && this.frameNo % 2 && c.c) && !(i === 0 && this.eco && !(this.frameNo % 2) && c.c); if (i === 2) go = !c.c || len(sub(c.c, cam.p)) > (this.focus ? 34 : 9); if (go) { this.casFit(i, cam.p, fwd); c.c = cam.p.slice(); this.casDraw(i, i < 2); } }
     yield '影'; if (!this.home) this.blendEnv(); this.clusters(pl);
     // 水面の映り込み
-    const wy = S.waterY, rd = 58 + Math.max(0, cam.p[1] - 3) * 8; let refl = false; for (const c of S.chunks) if (c.water && this.vis(pl, c.lo, c.hi) && Math.hypot(Math.max(c.lo[0] - cam.p[0], 0, cam.p[0] - c.hi[0]), Math.max(c.lo[2] - cam.p[2], 0, cam.p[2] - c.hi[2])) < Math.min(rd, 200)) { refl = true; break; } if (cam.p[1] < wy + .1) refl = false;
+    const wy = S.waterY, rd = this.reflMax !== undefined ? this.reflMax : 58 + Math.max(0, cam.p[1] - 3) * 8; let refl = false; for (const c of S.chunks) if (c.water && this.vis(pl, c.lo, c.hi) && Math.hypot(Math.max(c.lo[0] - cam.p[0], 0, cam.p[0] - c.hi[0]), Math.max(c.lo[2] - cam.p[2], 0, cam.p[2] - c.hi[2])) < Math.min(rd, 200)) { refl = true; break; } if (cam.p[1] < wy + .1) refl = false;
     if (refl) { const e = [cam.p[0], 2 * wy - cam.p[1], cam.p[2]], d = [cam.d[0], -cam.d[1], cam.d[2]], V = lookDir(e, d), vp = this.reflVP = mmul(perspective(cam.fov, this.W / this.H, .2, 1500), V); this.upload({ vp, cam: e, w: this.fP.w, h: this.fP.h }); bindF(this.fP); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); this.skyLite(this.L.fogC); this.liteDraw(vp, e, { dk: .8, min: 3, clip: wy - .05, minlod: 1 }); for (const h of this.hooks) if (h.refl) { gl.enable(gl.DEPTH_TEST); gl.depthMask(false); h.refl(this); gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(this.vao); } }
     else { bindF(this.fP); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.mot.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 4, 256, gl.RGBA, gl.FLOAT, this.motD);
