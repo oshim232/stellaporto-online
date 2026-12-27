@@ -331,5 +331,7 @@ input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px
 <div id="gq" role="alertdialog" aria-label="お誘い" hidden></div><div id="cq" role="alertdialog" aria-label="星船オーロラ号" hidden></div><div id="fq" role="alertdialog" aria-label="いっしょに歩く人の知らせ" hidden></div>
 <div id="black"><p id="bw" role="status"></p></div>
 <script type="module" src="./js/main.js"></script>
+<!-- 来た人の数を数える（Cloudflare Web Analytics）。spa を false にして、園の中で画面を開け閉めしても1回と数える。async は、読み込みが遅くても園を待たせないため -->
+<script type="module" async src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "d6021ac8132f4b48a8ba0490481689d4", "spa": false}'></script>
 </body>
 </html>
