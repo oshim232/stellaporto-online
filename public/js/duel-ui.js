@@ -3,6 +3,7 @@ import { GAMES, game, NEED, HANDS, WAYS, LIMIT, HP } from './duel-rules.js';
 import { face } from './roster.js';
 import { clamp, cross, norm } from './math.js';
 const $ = id => document.getElementById(id), NS = 'http://www.w3.org/2000/svg', el = (t, x, k) => { const e = document.createElement(t); if (x) e.textContent = x; if (k) e.className = k; return e; };
+const cn = g => game(g).n.replace('ホイ', '|ホイ'); // せまいボタンに入れる遊びの名前
 const cut = (e, t) => { e.textContent = ''; t.split('|').forEach((x, i) => { if (i) e.append(document.createElement('wbr')); e.append(x); }); return e; }; // | の所で折り返せるように書く
 
 // --- 絵 ---
@@ -31,7 +32,7 @@ export class DuelUI {
   // m: 誘う相手。なければ、続けて遊ぶときの選び直し
   menu(m) {
     this.to = m; const b = $('gsl'), rec = this.a.mem.get('duel') || {}; cut($('gst'), m ? `${m.cut}さんと|遊ぶ` : 'ほかの遊び'); $('gsn').textContent = m ? '相手が受けると始まります。' : '相手も同じ遊びを選ぶと始まります。'; b.textContent = '';
-    for (const g of GAMES) { const e = el('button', '', 'gsb'), d = el('span', '', 'nm'), r = rec[g.id]; d.append(el('b', g.n), el('span', g.d)); if (r) d.append(el('small', `これまで ${r[0]}勝 ${r[1]}敗${r[2] ? ` ${r[2]}分け` : ''}`)); e.append(icon(g.id), d); e.onclick = () => { this.a.open(null); if (m) this.D.invite(m, g.id); else if (this.m) this.more(g.id); }; b.append(e); } this.a.open('gs');
+    for (const g of GAMES) { const e = el('button', '', 'gsb'), d = el('span', '', 'nm'), r = rec[g.id]; d.append(el('b', g.n), cut(el('span'), g.d)); if (r) d.append(el('small', `これまで ${r[0]}勝 ${r[1]}敗${r[2] ? ` ${r[2]}分け` : ''}`)); e.append(icon(g.id), d); e.onclick = () => { this.a.open(null); if (m) this.D.invite(m, g.id); else if (this.m) this.more(g.id); }; b.append(e); } this.a.open('gs');
   }
   // --- お誘いのカード ---
   card() {
@@ -64,7 +65,7 @@ export class DuelUI {
   choose(v) { const m = this.m; if (!m || m.ph !== 'rd' || this.res !== null || !this.B[v]) return; this.res = v; this.D.send({ q: 'pick', n: m.n, v }); this.D.snd.duel('pick'); this.B.forEach((b, i) => { b.classList.toggle('on', i === v); b.classList.toggle('no', i !== v); b.disabled = true; }); this.note(m.set[1 - m.me] ? '' : '相手を|待っています'); }
   // 早うち。星が光ってから押すまでの長さを、この画面で計って送る
   tap(e) { const m = this.m; if (!m || m.k !== 'q' || m.ph !== 'rd' || this.res !== null) return; const t = e && e.timeStamp > 1e3 && e.timeStamp <= performance.now() ? e.timeStamp : performance.now(), v = m.lit ? Math.round(t - m.lit) : -1; this.res = v; this.D.send({ q: 'pick', n: m.n, v }); this.D.snd.duel('pick'); this.B[0].classList.add('on'); this.note(v < 0 ? '' : `${(v / 1000).toFixed(3)}秒。|相手を|待っています`); }
-  more(g) { const m = this.m; if (!m || m.ph !== 'end') return; this.asked = g; this.D.send({ q: 'more', g }); $('gag').disabled = true; $('gag').textContent = '返事を待っています'; $('gem').textContent = ''; if (g !== m.g) cut($('gem'), `「${game(g).n}」を|提案しました。`); }
+  more(g) { const m = this.m; if (!m || m.ph !== 'end') return; this.asked = g; this.D.send({ q: 'more', g }); $('gag').disabled = true; cut($('gag'), '返事を|待っています'); $('gem').textContent = ''; if (g !== m.g) cut($('gem'), `「${game(g).n}」を|提案しました。`); }
 
   msg(o, m) {
     const D = this.D, me = m.me, op = D.name(m.who[1 - me]); if (o.q === 'rd') {
@@ -74,7 +75,7 @@ export class DuelUI {
     } else if (o.q === 'set') { if (o.i !== me && this.res === null) this.note(m.k === 'q' ? '' : `${op}さんは|選びました`); }
     else if (o.q === 'pon') { if (o.k !== 'q') { if (this.res === null && this.B[o.v[me]]) this.B.forEach((b, i) => { b.disabled = true; b.classList.toggle('on', i === o.v[me]); b.classList.toggle('no', i !== o.v[me]); }); this.note(o.u && o.u[me] ? '選ばなかったので、|おまかせで決めました' : ''); } else this.shot(o, m); }
     else if (o.q === 'end') { this.ctl(''); $('gx').hidden = true; this.fin = performance.now() + (m.g === 'fight' ? 1700 : 500); if (m.g === 'fight') this.call(o.y === 'ko' ? 'ダウン！' : '時間切れ', '', 'pon'); }
-    else if (o.q === 'more' && o.i !== me) { const g = o.g; if (this.asked === g) return; this.alt = g; const b = $('gag'); b.disabled = false; b.textContent = g === m.g ? 'もう一度' : `「${game(g).n}」で遊ぶ`; cut($('gem'), g === m.g ? `${op}さんは、|もう一度|遊びたいそうです。` : `${op}さんは、|「${game(g).n}」で|遊びたいそうです。`); D.snd.duel('call'); }
+    else if (o.q === 'more' && o.i !== me) { const g = o.g; if (this.asked === g) return; this.alt = g; const b = $('gag'); b.disabled = false; cut(b, g === m.g ? 'もう一度' : `「${cn(g)}」で|遊ぶ`); cut($('gem'), g === m.g ? `${op}さんは、|もう一度|遊びたいそうです。` : `${op}さんは、|「${game(g).n}」で|遊びたいそうです。`); D.snd.duel('call'); }
   }
   // 早うちの結果
   shot(o, m) {
@@ -89,7 +90,7 @@ export class DuelUI {
   // 結果のカード
   result(m) {
     const me = m.me, w = m.w, op = this.D.name(m.who[1 - me]), all = this.a.mem.get('duel') || {}, r = all[m.g] = all[m.g] || [0, 0, 0]; r[w < 0 ? 2 : w === me ? 0 : 1]++; this.a.mem.set('duel', all); $('gct').firstElementChild.textContent = ''; this.note(''); $('ge').hidden = false; $('ger').textContent = w < 0 ? '引き分け' : w === me ? '勝ち' : '負け'; $('ge').dataset.w = w < 0 ? 'd' : w === me ? 'w' : 'l'; const hp = m.hp ? `残りの体力　|あなた ${m.hp[me]}、|相手 ${m.hp[1 - me]}` : '';
-    cut($('get'), m.g === 'fight' ? w < 0 ? `${op}さんと|引き分けました。` : `${op}さんに|${m.why === 'ko' ? 'ダウンで' : '判定で'}|${w === me ? '勝ちました' : '負けました'}。|${hp}` : w < 0 ? `${op}さんと|引き分けました。` : `${op}さんに|${m.g === 'hoi' ? '' : `${m.sc[me]}対${m.sc[1 - me]}で|`}${w === me ? '勝ちました' : '負けました'}。`); $('gec').textContent = `${game(m.g).n}の成績　${r[0]}勝 ${r[1]}敗${r[2] ? ` ${r[2]}分け` : ''}　星コイン +${w === me ? 2 : 1}枚`; this.D.on.pop.earn(w === me ? 2 : 1, '', 1); this.asked = ''; $('gem').textContent = ''; const b = $('gag'); b.disabled = false; b.textContent = 'もう一度'; if (m.want[1 - me]) this.msg({ q: 'more', i: 1 - me, g: m.want[1 - me] }, m); if (m.g === 'fight') this.D.snd.duel(w < 0 ? 'even' : w === me ? 'win' : 'lose');
+    cut($('get'), m.g === 'fight' ? w < 0 ? `${op}さんと|引き分けました。` : `${op}さんに|${m.why === 'ko' ? 'ダウンで' : '判定で'}|${w === me ? '勝ちました' : '負けました'}。|${hp}` : w < 0 ? `${op}さんと|引き分けました。` : `${op}さんに|${m.g === 'hoi' ? '' : `${m.sc[me]}対${m.sc[1 - me]}で|`}${w === me ? '勝ちました' : '負けました'}。`); $('gec').textContent = `${game(m.g).n}の成績　${r[0]}勝\u00a0${r[1]}敗${r[2] ? `\u00a0${r[2]}分け` : ''}　星コイン\u00a0+${w === me ? 2 : 1}枚`; this.D.on.pop.earn(w === me ? 2 : 1, '', 1); this.asked = ''; $('gem').textContent = ''; const b = $('gag'); b.disabled = false; b.textContent = 'もう一度'; if (m.want[1 - me]) this.msg({ q: 'more', i: 1 - me, g: m.want[1 - me] }, m); if (m.g === 'fight') this.D.snd.duel(w < 0 ? 'even' : w === me ? 'win' : 'lose');
   }
 
   // --- 毎コマ ---
