@@ -136,7 +136,7 @@ function spin(my) {
   }; requestAnimationFrame(loop);
 }
 function step(dt, slow) { // slow: 工程ごとに区切って描く（読み込み時）
-  if (ON.photo.burst && !slow) return ON.photo.snap(); // 写真を仕上げるあいだは、景色を止めておく
+  if (ON.photo.burst && !slow) return ON.photo.snap(); rest(); // 写真を仕上げるあいだは、景色を止めておく
   if (state === 'play' && PLR.ride && PLR.ride.step && PLR.ride.step(dt)) return ON.mates.hide(); // 海の中は、乗り物の側で描く
   const t = ON.clock(R.time, dt); R.time = t - dt; if (tw) { tw.t += dt / tw.d; const k = Math.min(1, tw.t), e = k * k * (3 - 2 * k); hour = mix(tw.a, tw.b, e); if (k >= 1) { hour = tw.b; tw = null; R.setLight(light(hour), false); } else if ((R.frameNo % 3) === 0) R.quickLight(light(hour)); clockUI(); }
   { const d = wx().wet - R.wet; if (d) R.wet += clamp(d, -dt * .4, dt * .6); } dyn(t); let cam; if (state === 'play') { cam = ON.duel.run(dt) || ON.duel.after(dt, PLR.update(dt, t)); cam = ON.photo.view(dt, cam) || ON.shop.view(dt, cam) || cam; if (PLR.ride && PLR.ride.dur && t - PLR.r0 > PLR.ride.dur - 1.5 && !leaving) leave(); } else { cam = titleCam(t); body.hide = true; } const e = cam.p; peek(W, e); FR.update(dt, state === 'play' && !PLR.ride ? PLR.p : null, opt.who, body.f.eye, state === 'play' ? null : POSE); CR.show = fx.fw.on; CR.update(dt, t, state === 'play' && !PLR.ride ? PLR.p : [e[0], 0, e[2]], cam.d, body.f.r * 1.2, ON.mates.size ? ON.mates.near(e) : null); CR.carry(dt, t, e, W.busy); if (opt.ppl < 2 || ON.mates.size) { let i = 0; const n = Math.max(6, CR.ag.length * [.35, .7, 1][opt.ppl] - ON.mates.size); for (const a of CR.ag) a.p.hide = i++ >= n; } // ほかの人が増えたぶん、園の来園者を減らして重さをそろえる
@@ -151,6 +151,23 @@ function adapt(raw) {
     if (up) { need = Math.min(80, need * 2.5); up = false; } drop = drop || { sub: R.sub, n: 0 }; drop.n++; set(Math.max(.42, R.sub * (f > tgt * 2.7 ? .8 : .9)));
   } else if (f > tgt * 2.16 && !R.eco) R.eco = true; else if (f > tgt * 2.4 && q.det > .5) q.det *= .85; else if (f < tgt * 1.07 && R.sub < q.scale && ++calmT > need) { up = true; set(Math.min(q.scale, R.sub * 1.08)); }
 }
+
+// --- 乗っているあいだの「降りる」 ---
+// しばらくさわらないと消えていき、画面にさわる（パソコンではマウスを動かすか、キーを押す）と、また出る
+const SEE = [5600, 3000]; // 出しておく長さ（ミリ秒）。乗ったときと、さわったあと
+const OFF = { r: null, on: false, til: 0, out: 0, at: -1e4, ok: true, down: new Set(), x: 0, y: 0 }; // on: 消えている、til: この時刻までは出しておく、out: 消えかけを押せるのはこの時刻まで、at: さわって、また出た時刻、ok: 「降りる」を押しにいったか、down: さわっている指
+function wake(ms) { const n = performance.now(); OFF.til = Math.max(OFF.til, n + ms); if (OFF.on) { OFF.on = false; $('hud').classList.remove('rest'); } }
+function rest() {
+  const r = state === 'play' && PLR.ride || null; if (r !== OFF.r) { OFF.r = r; wake(r ? SEE[0] : 0); if (r && document.activeElement === $('act')) $('view').focus({ preventScroll: true }); }
+  if (!r || OFF.on || OFF.down.size || performance.now() < OFF.til) return; OFF.on = true; OFF.out = performance.now() + 800; $('hud').classList.add('rest');
+  if (!r.step && !sheet && !ON.photo.on && !mem.get('off')) { mem.set('off', 1); tip(touch ? 'さわると「降りる」が出ます' : 'マウスを動かすと「降りる」が出ます'); } // はじめて消えたときだけ知らせる
+}
+for (const n of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) addEventListener(n, e => {
+  const d = OFF.down; if (n === 'pointermove') { if (e.pointerType !== 'mouse' || Math.abs(e.clientX - OFF.x) + Math.abs(e.clientY - OFF.y) < 4) return; if (!e.buttons) d.delete(e.pointerId); } // 指は、はなすまで down に残る。マウスは、本当に動いたときだけ
+  else if (n === 'pointerdown') { if (e.isPrimary) d.clear(); d.add(e.pointerId); OFF.ok = (e.target.id === 'act' || e.target.id === 'dout') && (OFF.on ? e.timeStamp < OFF.out : e.timeStamp - OFF.at > 400); } else d.delete(e.pointerId); // 出た直後は受けつけない。画面を続けて2回さわっただけで降りてしまうのを防ぐ
+  OFF.x = e.clientX; OFF.y = e.clientY; if (OFF.on) OFF.at = e.timeStamp; wake(SEE[1]);
+}, { capture: true, passive: true });
+addEventListener('keydown', () => wake(SEE[1])); const offOK = e => !e.detail || OFF.ok; // detail が 0 なら、キーボードや読み上げの機能から押した
 
 // --- 場所・乗り物 ---
 let near = null, wt = 0, leaving = false, busy = false, zt = null;
@@ -239,12 +256,12 @@ function setWho(id) { opt.who = id; mem.set('who', id); if (body && PE.F) { PE.t
 let whoUI = () => { };
 function travel(x, y, z, yaw, then) { open(null); black(() => { if (PLR.ride) { if (PLR.ride.exit) PLR.ride.exit(); PLR.ride = null; ON.unride(); fresh(); $('side').hidden = false; $('joy').hidden = false; } ON.net.jump = true; PLR.go(x, y, z, yaw); then && then(); const h = W.groundAt(x, z, y + 1.2, 1); if (h > -50) PLR.p[1] = h; R.frameNo = 0; R.cas[2].c = null; zone = null; for (const a of CR.ag) if (!a.lead && Math.hypot(a.p.x - x, a.p.z - z) > 70 && Math.random() < .8) CR.spawn(a, false, [x, 0, z], [0, 0, 0]); CR.f = 0; }); }
 function buildUI() {
-  if (uiOk) return; uiOk = true; $('bmap').onclick = ui.map; $('btime').onclick = ui.time; $('bset').onclick = () => open('st'); $('bview').onclick = ui.toggleView; $('act').onclick = ui.act; $('bply').onclick = ui.play; $('brun').onclick = () => { PLR.run = !PLR.run; $('brun').setAttribute('aria-pressed', PLR.run); };
+  if (uiOk) return; uiOk = true; $('bmap').onclick = ui.map; $('btime').onclick = ui.time; $('bset').onclick = () => open('st'); $('bview').onclick = ui.toggleView; $('act').onclick = e => { if (!PLR.ride || offOK(e)) ui.act(); }; $('bply').onclick = ui.play; $('brun').onclick = () => { PLR.run = !PLR.run; $('brun').setAttribute('aria-pressed', PLR.run); };
   $('tseg').innerHTML = [[8, '朝'], [12.5, '昼'], [17.35, '夕'], [18.25, '宵'], [20.5, '夜']].map(([h, t]) => `<button data-h="${h}">${t}</button>`).join(''); $('tseg').onclick = e => { const h = e.target.dataset.h; if (h) askTime(+h); }; $('tr').oninput = e => { askTime(+e.target.value); if (tw) tw.d = .5; }; seg($('wseg'), [['sun', '晴れ'], ['cloud', 'くもり'], ['rain', '雨上がり']], wxKey, v => { if (v === wxKey()) return; if (ON.mode === 'prv') { ON.sky = { ...ON.sky, w: v }; ON.setSky({ w: v }); } else { opt.wx = v; mem.set('wx', v); } if (!tw) R.setLight(light(hour), false); }); seg($('fseg'), [[true, '打ち上げる'], [false, '止める']], () => ON.mode === 'prv' && ON.sky ? !!ON.sky.f : fire, v => { if (ON.mode === 'prv') { ON.sky = { ...ON.sky, f: v ? 1 : 0, at: ON.net.now() }; ON.setSky({ f: v }); } else fire = v; });
   const O = [['画質', [['auto', '自動'], ['low', '軽い'], ['mid', '標準'], ['high', '高い']], 'q', setQ], ['音楽と環境音', [[true, 'あり'], [false, 'なし']], 'snd', () => opt.snd ? snd.start() : snd.stop()], ['来園者の服', [['mix', 'いろいろ'], ['spring', '春'], ['summer', '夏'], ['winter', '秋冬']], 'wear', () => CR.dress(opt.wear)], ['来園者の多さ', [[0, '少ない'], [1, 'ふつう'], [2, '多い']], 'ppl', applyPpl], ['ほかの人からのお誘い', [[true, '受ける'], [false, '受けない']], 'game', () => { }], ['買ったポップコーン', [[true, '首から下げる'], [false, 'しまう']], 'hang', () => ON.pop.hang()]]; if (full.can() && (touch || phone)) O.push(['全画面', [[true, '自動で切り替える'], [false, 'ボタンで切り替える']], 'full', () => { }]); for (const [t, items, k, f] of O) { const d = document.createElement('div'), s = document.createElement('span'), g = document.createElement('div'); d.className = 'row'; s.textContent = t; g.className = 'seg'; d.append(s, g); $('opts').append(d); seg(g, items, () => opt[k], v => { opt[k] = v; mem.set(k, v); f(); }); }
   { const d = document.createElement('div'), s = document.createElement('span'), b = document.createElement('button'); d.className = 'row'; s.textContent = '姿と名前'; b.className = 'pick'; b.onclick = () => open('wh'); d.append(s, b); $('opts').prepend(d); whoUI = () => { const n = document.createElement('b'), c = document.createElement('span'); ON.nameOn(n); c.textContent = '変える'; b.textContent = ''; b.append(face(opt.who), n, c); }; whoUI(); }
   seg($('mseg'), [['p', '場所'], ['r', '乗り物'], ['s', 'お店'], ['f', '屋台'], ['c', 'キャラ'], ['m', 'みんな']], () => mmode, v => { mmode = v; mapUI(); });
-  $('bcam').onclick = ui.photo; $('dout').onclick = $('dgo').onclick = () => { if (PLR.ride && !leaving) leave(); }; $('dag').onclick = () => { if (DV.mode === 'sky' && !leaving) { leaving = true; black(() => DV.begin()).then(() => { leaving = false; }); } };
+  $('bcam').onclick = ui.photo; $('dout').onclick = e => { if (PLR.ride && !leaving && offOK(e)) leave(); }; $('dgo').onclick = () => { if (PLR.ride && !leaving) leave(); }; $('dag').onclick = () => { if (DV.mode === 'sky' && !leaving) { leaving = true; black(() => DV.begin()).then(() => { leaving = false; }); } };
   $('bfull').onclick = ui.full; full.onChange(fullUI); fullUI();
 }
 window.__park = { ON, get R() { return R; }, get W() { return W; }, get PLR() { return PLR; }, get CR() { return CR; }, get PE() { return PE; }, get FR() { return FR; }, get state() { return state; }, get fx() { return fx; }, get board() { return BD; }, step, start, ride, leave, travel, goTime, open, get DV() { return DV; }, get SF() { return SF; }, get busy() { return busy; }, set hour(h) { hour = h; }, get hour() { return hour; }, light, stop() { state = 'lost'; }, play() { state = 'play'; }, get tier() { return tier; }, opt };
