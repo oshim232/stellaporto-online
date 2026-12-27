@@ -97,7 +97,7 @@ export class Duels {
   leave() { const m = this.mine; if (!m) return; this.send({ q: 'bye' }); this.drop(m, 'mine', m.me); }
   // つながりが切れた・園を移った・描画を組み立て直す。つながっていれば、相手をすぐ自由にする
   clear(quiet) { if (this.ask) this.send({ q: 'stop' }); if (this.mine) this.send({ q: 'bye' }); this.ask = this.inn = null; this.ui.card(); for (const m of [...this.L.values()]) this.drop(m, quiet ? '' : 'cut', -1); }
-  left(i) { if (this.ask && this.ask.i === i) { this.ask = null; this.ui.card(); } if (this.inn && this.inn.i === i) { this.inn = null; this.ui.card(); } }
+  left(i) { const b = this.by.get(i); if (b && b[0] !== this.mine) this.drop(b[0], '', -1); /* 見えなくなった人の勝負は、もう映さない */ if (this.ask && this.ask.i === i) { this.ask = null; this.ui.card(); } if (this.inn && this.inn.i === i) { this.inn = null; this.ui.card(); } }
 
   // --- 舞台さがし ---
   // 2人の近くで、まっすぐ向かい合えて、平らで、何もない線を探す。[中心 x y z, a から見た b の向き, 半分の長さ]

@@ -12,14 +12,14 @@ export class Referee {
   constructor(park) { this.park = park; this.asks = new Map(); this.on = new Map(); this.cool = new Map(); this.n = 0; }
   who(i) { for (const [ws, p] of this.park.P) if (p.hi && p.i === i) return { ws, p }; return null; }
   to(i, o) { const w = this.who(i); if (w) this.park.put(w.ws, JSON.stringify({ t: 'gm', ...o })); }
-  all(o) { this.park.tell({ t: 'gm', ...o }); }
+  all(o, who) { this.park.tell({ t: 'gm', ...o }, null, who); }
   msg(p, o) {
     if (o.q === 'ask') this.ask(p, o); else if (o.q === 'stop') this.cancel(p.i, 'stop'); else if (o.q === 'ans') this.answer(p, o);
     else { const d = this.on.get(p.i); if (d) d.msg(d.who.indexOf(p.i), o); }
   }
   // --- お誘い ---
   ask(p, o) {
-    if (!okGame(o.g) || !Number.isInteger(o.i) || o.i === p.i || p.r || this.on.has(p.i)) return; const w = this.who(o.i), no = y => this.to(p.i, { q: 'no', i: o.i, y }); if (!w) return no('gone');
+    if (!okGame(o.g) || !Number.isInteger(o.i) || o.i === p.i || p.r || this.on.has(p.i)) return; const w = this.who(o.i), no = y => this.to(p.i, { q: 'no', i: o.i, y }); if (!w || this.park.tail.apart(p, w.p)) return no('gone');
     if (this.on.has(o.i)) return no('busy'); if (w.p.r) return no('ride'); if (dist(at(p), at(w.p)) > NEAR) return no('far'); const back = this.asks.get(o.i); if (back && back.to === p.i) return no('cross');
     this.cancel(p.i); for (const a of this.asks.values()) if (a.to === o.i) return no('busy'); const c = this.cool.get(p.s + '>' + w.p.s); if (c && c.t > Date.now()) return no('wait');
     this.asks.set(p.i, { to: o.i, g: o.g, T: setTimeout(() => this.cancel(p.i, 'late'), TM.ASK) }); this.to(o.i, { q: 'ask', i: p.i, g: o.g, ms: TM.ASK }); this.to(p.i, { q: 'wait', i: o.i, g: o.g, ms: TM.ASK });
@@ -37,12 +37,14 @@ export class Referee {
   }
   // 帰った・つなぎ直した・乗り物に乗った人の分を片づける
   left(i, y = 'left') { this.cancel(i, 'stop'); for (const [k, a] of [...this.asks]) if (a.to === i) this.cancel(k, y === 'left' ? 'gone' : 'ride'); const d = this.on.get(i); if (d) d.over(y, d.who.indexOf(i)); }
+  // a の人が b の人を追いはらったとき。2人のあいだのお誘いと勝負を終わらせる
+  part(a, b) { for (const [k, q] of [...this.asks]) if ((k === a && q.to === b) || (k === b && q.to === a)) this.cancel(k, 'gone'); const d = this.on.get(a); if (d && d.who.includes(b)) d.over('bye', d.who.indexOf(a)); }
 }
 
 // 1つの勝負。合図はすべて園の全員へ送るので、まわりの人にも見える
 class Duel {
   constructor(ref, who, g, s) { this.ref = ref; this.id = ++ref.n; this.who = who; this.s = s; for (const i of who) ref.on.set(i, this); this.begin(g); }
-  send(o) { this.ref.all({ d: this.id, ...o }); }
+  send(o) { this.ref.all({ d: this.id, ...o }, this.who); }
   // ms 後に f をする。途中でつまずいたら、勝負を終わらせて2人を自由にする
   after(ms, f) { clearTimeout(this.T); this.T = setTimeout(() => { try { f(); } catch (e) { console.error('duel', e); this.over('stop', -1); } }, ms); }
   begin(g) { this.g = g; this.sc = [0, 0]; this.n = this.sets = 0; this.want = [0, 0]; this.idle = [0, 0]; this.k = ''; this.send({ q: 'go', g, w: this.who, s: this.s, at: Date.now(), ms: TM.WALK }); this.after(TM.WALK, () => this.next()); }

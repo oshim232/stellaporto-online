@@ -31,6 +31,10 @@ export const okTub = v => v === 0 || (Array.isArray(v) && v.length === 3 && [TUB
 export const SLOTS = [60, 30, 30, 30, 40, 40, 40], WEARS = SLOTS.length;
 export const okWear = v => v === 0 || (Array.isArray(v) && v.length === WEARS && v.every((n, i) => Number.isInteger(n) && n >= 0 && n <= SLOTS[i]));
 
+// 「ついていく」と「追いはらう」。端末の番号（英小文字と数字16文字）は端末の中で作り、ほかの人には渡さない。サーバーが短い印（11文字）に直して、追いはらった相手を見分けるのに使う
+export const FOES = 40; // 追いはらった人を覚えておく数。接続の控え（2,048バイトまで）に入るように、増やしすぎない
+export const okDev = s => typeof s === 'string' && /^[a-z0-9]{16}$/.test(s), okMark = s => typeof s === 'string' && /^[a-z0-9]{11}$/.test(s);
+
 // 園の分け方。みんなの園は v1〜v8 を順に埋める。友だちだけの園は f- と合い言葉（招待リンクに入る）
 export const CAP = 24, PUBLIC = 8;
 export const STARS = ['ベガ', 'アルタイル', 'デネブ', 'スピカ', 'シリウス', 'カペラ', 'リゲル', 'アンタレス'];
