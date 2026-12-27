@@ -4,11 +4,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, ATE, GOT, okAct, okKind, okTub, nameFix, unpack, inBox } from '../public/js/share.js';
 import { Referee } from './duel.js';
+import { Fleet } from './crew.js';
 
 const BEAT = 100, // 位置をまとめて配る間隔（ミリ秒）
   SWEEP = 60e3, SILENT = 100e3, // 応答のない接続を片づける間隔と、待つ長さ
   SAME = 12, // 同じ回線から同時に入れる人数
-  RATE = { mv: [14, 40], tx: [4, 24], gm: [16, 48] }; // [1秒に送れる数, ためておける数]
+  RATE = { mv: [14, 40], tx: [4, 24], gm: [16, 48], sf: [24, 72] }; // [1秒に送れる数, ためておける数]
 const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b, day = () => Math.floor((Date.now() + 324e5) / 864e5); // 日本時間の日付
 
 export class Park extends DurableObject {
@@ -19,19 +20,20 @@ export class Park extends DurableObject {
       const a = ws.deserializeAttachment(); if (!a) continue; if (a.v !== VER) { cut = a.g; try { ws.close(4010, 'version'); } catch { } continue; } // 置き直したあとも残っている、古い版の画面とは切る
       this.P.set(ws, { ...a, m: a.m ? new Uint8Array(a.m) : null }); this.nx = Math.max(this.nx, a.i);
     }
+    this.crew = new Fleet(this); // 星船の受付
     if (cut[0] === 'f' && !this.P.size) ctx.storage.deleteAll();
-    ctx.blockConcurrencyWhile(async () => { this.sky = await ctx.storage.get('sky') || null; this.top = await ctx.storage.get('top') || null; });
+    ctx.blockConcurrencyWhile(async () => { this.sky = await ctx.storage.get('sky') || null; this.top = await ctx.storage.get('top') || null; this.crew.top = await ctx.storage.get('crew') || null; });
   }
   async fetch(req) {
     const u = new URL(req.url), name = u.pathname.slice(1), sid = (u.searchParams.get('s') || '').slice(0, 24), ip = req.headers.get('x-visitor') || ''; let old = null, same = 0;
     for (const [ws, p] of this.P) { if (sid && p.s === sid) old = [ws, p]; else if (p.ip === ip) same++; }
     if (!old && this.P.size >= CAP) return new Response(null, { status: 409 }); if (same >= SAME) return new Response(null, { status: 429 });
-    const [a, b] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(b); const p = { i: old ? old[1].i : this.id(), s: sid, ip, g: name, at: Date.now(), hi: 0, k: '', n: null, c: 0, r: 0, m: null, back: old && old[1].hi ? 1 : 0 };
-    if (old) { this.duel.left(old[1].i); this.P.delete(old[0]); this.dirty.delete(old[0]); try { old[0].close(4001, 'moved'); } catch { } } // 同じ人のつなぎ直し
+    const [a, b] = Object.values(new WebSocketPair()); this.ctx.acceptWebSocket(b); const p = { i: old ? old[1].i : this.id(), s: sid, ip, g: name, at: Date.now(), hi: 0, k: '', n: null, c: 0, r: 0, f: 0, m: null, back: old && old[1].hi ? 1 : 0 };
+    if (old) { this.duel.left(old[1].i); this.crew.left(old[1].i, 1); this.P.delete(old[0]); this.dirty.delete(old[0]); try { old[0].close(4001, 'moved'); } catch { } } // 同じ人のつなぎ直し
     this.P.set(b, p); this.save(b, p); const al = await this.ctx.storage.getAlarm(); if (al === null || al > Date.now() + SWEEP) await this.ctx.storage.setAlarm(Date.now() + SWEEP); return new Response(null, { status: 101, webSocket: a });
   }
   id() { const used = new Set([...this.P.values()].map(p => p.i)); for (let i = 0; i < 250; i++) { this.nx = this.nx % 250 + 1; if (!used.has(this.nx)) return this.nx; } return 251; }
-  save(ws, p) { try { ws.serializeAttachment({ v: VER, i: p.i, s: p.s, ip: p.ip, g: p.g, at: p.at, hi: p.hi, k: p.k, n: p.n, c: p.c, r: p.r, m: p.m ? [...p.m] : 0, back: p.back }); } catch { } }
+  save(ws, p) { try { ws.serializeAttachment({ v: VER, i: p.i, s: p.s, ip: p.ip, g: p.g, at: p.at, hi: p.hi, k: p.k, n: p.n, c: p.c, r: p.r, f: p.f || 0, m: p.m ? [...p.m] : 0, back: p.back }); } catch { } }
   put(ws, d) { try { ws.send(d); } catch { } }
   tell(o, skip) { const s = JSON.stringify(o); for (const [ws, p] of this.P) if (p.hi && ws !== skip) this.put(ws, s); }
   // 送りすぎを抑える。守られないままなら切る
@@ -44,16 +46,17 @@ export class Park extends DurableObject {
       if (!p.hi || d.byteLength !== SIZE || !this.pay(ws, p, 'mv')) return; const v = new DataView(d); if (v.getUint8(0) !== MOVE || !inBox(unpack(v, 0))) return;
       p.m = new Uint8Array(d.slice(0)); p.m[0] = p.i; this.dirty.set(ws, p); if (!this.beat) this.beat = setTimeout(() => { this.beat = 0; this.flush(); }, BEAT); return;
     }
-    if (d.length > 300 || !this.pay(ws, p, d.startsWith('{"t":"gm"') ? 'gm' : 'tx')) return; let o = null; try { o = JSON.parse(d); } catch { } if (!o || typeof o !== 'object') return;
+    if (d.length > 300 || !this.pay(ws, p, d.startsWith('{"t":"gm"') ? 'gm' : d.startsWith('{"t":"sf"') ? 'sf' : 'tx')) return; let o = null; try { o = JSON.parse(d); } catch { } if (!o || typeof o !== 'object') return;
     if (o.t === 'ck') { if (num(o.c, 0, 1e15)) this.put(ws, JSON.stringify({ t: 'ck', c: o.c, s: Date.now() })); return; }
     if (o.t === 'hi') return this.hello(ws, p, o); if (!p.hi) return;
-    if (o.t === 'me') { const n = nameFix(o.n); if (okKind(o.k)) p.k = o.k; if (n) this.name(p, n); this.save(ws, p); this.tell({ t: 'me', i: p.i, k: p.k, n: p.n }); }
+    if (o.t === 'me') { const n = nameFix(o.n); if (okKind(o.k)) p.k = o.k; if (n) this.name(p, n); this.save(ws, p); this.crew.renamed(p); this.tell({ t: 'me', i: p.i, k: p.k, n: p.n }); }
     else if (o.t === 'do') { if (okAct(o.e)) this.tell({ t: 'do', i: p.i, e: o.e }, ws); }
     else if (o.t === 'pop') this.snack(ws, p, o);
     else if (o.t === 'ride') this.ride(ws, p, o);
     else if (o.t === 'sky') this.weather(p, o);
     else if (o.t === 'star') this.score(p, o);
     else if (o.t === 'gm') this.duel.msg(p, o);
+    else if (o.t === 'sf') this.crew.msg(p, o);
   }
   flush() {
     const L = [...this.dirty]; this.dirty.clear(); if (!L.length) return; const b = new Uint8Array(1 + L.length * SIZE); b[0] = BATCH; L.forEach(([ws, p], i) => { b.set(p.m, 1 + i * SIZE); this.save(ws, p); });
@@ -64,7 +67,7 @@ export class Park extends DurableObject {
   name(p, n) { const used = new Set([...this.P.values()].filter(q => q !== p).map(q => q.n)); let t = n, c = 1; while (used.has(t)) t = n + ' ' + ++c; p.n = t; }
   hello(ws, p, o) {
     const n = nameFix(o.n); if (p.hi || !okKind(o.k) || !n) return; p.k = o.k; p.c = o.c && okTub(o.c) ? o.c : 0; this.name(p, n); p.hi = 1; this.save(ws, p); const now = Date.now();
-    this.put(ws, JSON.stringify({ t: 'hi', i: p.i, g: p.g, n: p.n, s: now, b: this.born, cap: CAP, sky: p.g[0] === 'f' ? this.sky || { h: 12.5, w: 'sun', f: 1, at: now - 6e4 } : 0, top: this.best(), l: [...this.P].filter(([w, q]) => q.hi && w !== ws).map(([, q]) => this.view(q)) }));
+    this.put(ws, JSON.stringify({ t: 'hi', i: p.i, g: p.g, n: p.n, s: now, b: this.born, cap: CAP, sky: p.g[0] === 'f' ? this.sky || { h: 12.5, w: 'sun', f: 1, at: now - 6e4 } : 0, top: this.best(), sf: { l: this.crew.view(), top: this.crew.best() }, l: [...this.P].filter(([w, q]) => q.hi && w !== ws).map(([, q]) => this.view(q)) }));
     this.tell({ t: 'in', p: this.view(p), q: p.back }, ws); p.back = 1;
   }
   // ポップコーン。首から下げている物と、買った・ひとくち食べたことを伝える。値段や残りは、買った人の画面が数える
@@ -87,14 +90,14 @@ export class Park extends DurableObject {
     const l = this.top.l = [...L.filter(v => !same(v)), q].sort((a, b) => b.p - a.p).slice(0, 10), r = l.indexOf(q) + 1; this.ctx.storage.put('top', this.top); this.tell({ t: 'star', i: p.i, p: now, r, top: this.best() });
   }
   gone(ws) {
-    const p = this.P.get(ws); if (!p) return; this.P.delete(ws); this.dirty.delete(ws); if (p.hi) { this.duel.left(p.i); this.tell({ t: 'out', i: p.i }); }
-    if (this.P.size) return; const st = this.ctx.storage; if (p.g[0] !== 'f' && this.best().length) return st.setAlarm((day() + 1) * 864e5 - 324e5); // きょうの順位があるうちは残し、日付が変わるときに消す
-    this.sky = this.top = null; st.deleteAlarm(); st.deleteAll(); // 友だちだけの園は、だれもいなくなったら消す
+    const p = this.P.get(ws); if (!p) return; this.P.delete(ws); this.dirty.delete(ws); if (p.hi) { this.duel.left(p.i); this.tell({ t: 'out', i: p.i }); if (this.crew.quit(p)) this.crew.tell(); }
+    if (this.P.size) return; const st = this.ctx.storage; if (p.g[0] !== 'f' && (this.best().length || this.crew.best().length)) return st.setAlarm((day() + 1) * 864e5 - 324e5); // きょうの順位があるうちは残し、日付が変わるときに消す
+    this.sky = this.top = this.crew.top = null; st.deleteAlarm(); st.deleteAll(); // 友だちだけの園は、だれもいなくなったら消す
   }
   webSocketClose(ws) { this.gone(ws); try { ws.close(1000, 'bye'); } catch { } }
   webSocketError(ws) { this.gone(ws); }
   async alarm() {
     const now = Date.now(); for (const [ws, p] of [...this.P]) { const a = this.ctx.getWebSocketAutoResponseTimestamp(ws), last = Math.max(p.at, p.seen || 0, a ? a.getTime() : 0); if (now - last > SILENT || (!p.hi && now - p.at > 2e4)) this.kick(ws, 4002, 'silent'); }
-    if (this.P.size) await this.ctx.storage.setAlarm(now + SWEEP); else if (this.top && !this.best().length) { this.top = null; await this.ctx.storage.deleteAll(); }
+    if (this.P.size) await this.ctx.storage.setAlarm(now + SWEEP); else if (!this.best().length && !this.crew.best().length) { this.top = this.crew.top = null; await this.ctx.storage.deleteAll(); }
   }
 }

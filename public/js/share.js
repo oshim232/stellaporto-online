@@ -1,5 +1,5 @@
 // 画面とサーバーの両方が使う決まりごと：名前とひとこと、送り合うデータの形、上限
-export const VER = 4;
+export const VER = 5;
 
 // 名前は、好きな文字で NAME 字まで。ほかの人の画面をくずす、見えない文字・改行・重ねすぎた記号だけを取りのぞく
 export const NAME = 14;
@@ -34,7 +34,7 @@ export const okPark = s => /^v[1-8]$/.test(s) || /^f-[a-z2-9]{10}$/.test(s);
 export const parkName = s => s[0] === 'v' ? STARS[+s.slice(1) - 1] + 'の園' : '友だちだけの園';
 
 // 乗り物。席の番号はサーバーが決める
-export const RIDES = ['mono', 'coaster', 'ferris', 'crsl', 'swings', 'spin', 'ship', 'cups', 'octo', 'drop', 'dive'];
+export const RIDES = ['mono', 'coaster', 'ferris', 'crsl', 'swings', 'spin', 'ship', 'cups', 'octo', 'drop', 'dive', 'crew'];
 
 // 園の時計（秒）。乗り物・水面・花火の動きを全員でそろえる。6時間でひと回りする
 export const LOOP = 21600, clock = ms => (ms / 1000 + 1700) % LOOP;

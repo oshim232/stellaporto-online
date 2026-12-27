@@ -17,8 +17,8 @@ export class Mates {
   constructor(root, icon) { this.root = root; this.icon = icon; this.M = new Map(); this.W = this.PE = this.PLR = null; this.me = null; this.k = 0; this.self = null; }
   get size() { return this.M.size; }
   bind(o) { this.a = o; this.W = o.W; this.PE = o.PE; this.PLR = o.PLR; for (const m of this.M.values()) { m.p = null; this.body(m); } } // 描画を組み立て直したあとも、同じ人たちを映す
-  // 海の中では人の一覧が入れ替わっているので、園のほうの一覧に入れる
-  list() { const d = this.a && this.a.DV; return d && d.mode === 'sea' && d.home ? d.home : this.PE.list; }
+  // 海の中や宇宙では人の一覧が入れ替わっているので、園のほうの一覧に入れる
+  list() { const a = this.a; if (a) for (const d of [a.DV, a.SF]) if (d && d.home && (d.mode === 'sea' || d.mode === 'fly')) return d.home; return this.PE.list; }
   body(m) { if (!this.PE) return; if (!m.p) { m.p = this.PE.add(m.k, { s: 1, hide: true, mate: 1, gr: 0, nod: 0 }); const L = this.list(); if (L !== this.PE.list) { this.PE.list.pop(); L.push(m.p); } } else if (m.p.kind !== m.k) this.PE.turn(m.p, m.k); m.p.pm = null; m.p.tub = m.c || 0; }
   tag(cls) { const e = document.createElement('div'), q = document.createElement('q'), b = document.createElement('b'); e.className = 'tg ' + cls; q.hidden = true; e.append(q, b); e.style.visibility = 'hidden'; this.root.append(e); return { e, q, b, on: false, see: 1, w: 0, dim: 1 }; }
   add(d, quiet) {

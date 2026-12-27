@@ -5,6 +5,7 @@ import { HEAD, TAIL, NAME, ACTS, WORDS, SAY, mime, CAP, DAY, CHAP, chapter, okPa
 import { face, nameOf } from './roster.js';
 import { Duels } from './duel.js';
 import { game } from './duel-rules.js';
+import { Hall } from './crew-ui.js';
 const $ = id => document.getElementById(id), pick = L => L[Math.floor(Math.random() * L.length)], ABC = 'abcdefghijkmnpqrstuvwxyz23456789';
 const el = (t, x, k) => { const e = document.createElement(t); if (x !== undefined && x !== '') e.textContent = x; if (k) e.className = k; return e; };
 // 折り返してよい所（|）に wbr を入れて書く
@@ -17,24 +18,24 @@ export class Online {
   constructor(a) {
     this.a = a; this.mode = 'solo'; this.sky = null; this.top = []; this.topD = 0; this.topG = ''; this.nick = ''; this.skip = new Set(); this.gone = new Map(); this.skT = 0; this.seed = 0; this.res = null; this.ch = -1; this.ui = false; this.wait = null;
     const n = a.mem.get('name'); this.name = nameFix(Array.isArray(n) ? (HEAD[n[0]] || '') + (TAIL[n[1]] || '') : n) || nameAuto(); if (this.name !== n) a.mem.set('name', this.name); const h = location.hash.slice(1); this.inv = okPark(h) ? h : '';
-    this.mates = new Mates($('tags'), k => svg(ICON[k])); this.net = new Net({ state: (s, w) => this.state(s, w), hello: o => this.hello(o), msg: o => this.msg(o), batch: L => this.mates.batch(L) }, () => ({ k: a.opt.who, n: this.name, c: this.pop ? this.pop.worn : 0 })); this.duel = new Duels(this); this.mates.duel = this.duel;
+    this.mates = new Mates($('tags'), k => svg(ICON[k])); this.net = new Net({ state: (s, w) => this.state(s, w), hello: o => this.hello(o), msg: o => this.msg(o), batch: L => this.mates.batch(L) }, () => ({ k: a.opt.who, n: this.name, c: this.pop ? this.pop.worn : 0 })); this.duel = new Duels(this); this.mates.duel = this.duel; this.hall = new Hall(this); // 星船の待合室
     addEventListener('hashchange', () => { const p = location.hash.slice(1); if (okPark(p) && p !== this.net.g) { this.inv = p; if (this.a.playing) this.go(p); else this.titleUI(); } });
   }
   get on() { return this.net.state === 'on'; } get live() { return this.mode !== 'solo' && this.net.off !== null; }
   bind() { const a = this.a; seatUp(a.W); this.mates.bind(a); this.duel.bind(); this.seed = 0; }
   // --- 入園と退園 ---
-  begin(mode) { this.want = mode === 'new' ? this.fresh() : mode === 'inv' ? this.inv : 'auto'; this.mode = mode === 'solo' ? 'solo' : this.want[0] === 'f' ? 'prv' : 'pub'; if (mode === 'solo') { this.net.leave(); this.state('off'); return Promise.resolve(); } this.net.enter(this.want); return Promise.race([new Promise(r => { this.wait = r; }), new Promise(r => setTimeout(r, 1500))]); }
+  begin(mode) { this.hall.clear(); this.want = mode === 'new' ? this.fresh() : mode === 'inv' ? this.inv : 'auto'; this.mode = mode === 'solo' ? 'solo' : this.want[0] === 'f' ? 'prv' : 'pub'; if (mode === 'solo') { this.net.leave(); this.state('off'); return Promise.resolve(); } this.net.enter(this.want); return Promise.race([new Promise(r => { this.wait = r; }), new Promise(r => setTimeout(r, 1500))]); }
   fresh() { const r = crypto.getRandomValues(new Uint8Array(10)); return 'f-' + [...r].map(v => ABC[v % ABC.length]).join(''); }
   // 園を移る。'new'・'solo'・'auto'・園の名
-  go(p) { this.a.open(null); this.duel.clear(); this.mates.clear(); this.mates.me = null; this.top = []; this.topG = ''; this.ch = -1; const solo = p === 'solo', was = this.mode; if (!solo) { const w = p === 'new' ? this.fresh() : p; this.mode = w[0] === 'f' ? 'prv' : 'pub'; this.sky = null; this.net.enter(w); } else { this.mode = 'solo'; this.net.leave(); this.sky = null; this.feed('ひとりで|歩いています'); } if (was !== this.mode) this.a.weather(); this.bar(); }
+  go(p) { this.a.open(null); this.duel.clear(); this.hall.clear(); this.mates.clear(); this.mates.me = null; this.top = []; this.topG = ''; this.ch = -1; const solo = p === 'solo', was = this.mode; if (!solo) { const w = p === 'new' ? this.fresh() : p; this.mode = w[0] === 'f' ? 'prv' : 'pub'; this.sky = null; this.net.enter(w); } else { this.mode = 'solo'; this.net.leave(); this.sky = null; this.feed('ひとりで|歩いています'); } if (was !== this.mode) this.a.weather(); this.bar(); }
   hello(o) {
-    const first = !this.met, back = this.met === o.g; this.met = o.g; this.mode = o.g[0] === 'f' ? 'prv' : 'pub'; this.duel.clear(); this.mates.clear(); this.mates.me = { r: 0 }; for (const p of o.l) this.enter(p, true); this.tops(o.top); this.topG = o.g; this.nick = o.n; this.sky = o.sky || null; this.seed = 0;
+    const first = !this.met, back = this.met === o.g; this.met = o.g; this.mode = o.g[0] === 'f' ? 'prv' : 'pub'; this.duel.clear(); this.mates.clear(); this.mates.me = { r: 0 }; for (const p of o.l) this.enter(p, true); this.tops(o.top); this.topG = o.g; this.nick = o.n; this.sky = o.sky || null; this.seed = 0; this.hall.hello(o.sf);
     if (this.inv && this.inv !== o.g && this.inv[0] === 'v') this.feed(`招待された園は|満員でした。|${parkName(o.g)}に|入りました`); this.inv = ''; try { history.replaceState(history.state, '', o.g[0] === 'f' ? '#' + o.g : location.pathname + location.search); } catch (_) { }
     if (!back) { this.ch = -1; this.light(first || !this.a.playing); if (this.a.playing && !first) this.a.show(parkName(o.g), `${o.l.length + 1}人`); } else this.light(true);
     const L = this.a.PLR; if (L && L.ride) this.board(L.ride, true); this.net.jump = true; if (this.wait) { this.wait(); this.wait = null; } this.bar();
   }
   state(s, why) {
-    if (s !== 'on' && s !== 'wait') { this.duel.clear(); this.mates.clear(); } if (s === 'stop') { const T = { moved: '別の画面で開いたため、ここでは同時プレイを止めました。', full: 'この園は満員です。', park: 'この招待リンクは使えません。', many: '接続が多すぎるため、同時プレイを止めました。', version: '新しい版があります。ページを読み込み直してください。' }; this.why = T[why] || '同時プレイを止めました。'; this.a.tip(this.why, 9000); this.sky = null; if (this.wait) { this.wait(); this.wait = null; } }
+    if (s !== 'on' && s !== 'wait') { this.duel.clear(); this.hall.off(); this.mates.clear(); } if (s === 'stop') { const T = { moved: '別の画面で開いたため、ここでは同時プレイを止めました。', full: 'この園は満員です。', park: 'この招待リンクは使えません。', many: '接続が多すぎるため、同時プレイを止めました。', version: '新しい版があります。ページを読み込み直してください。' }; this.why = T[why] || '同時プレイを止めました。'; this.a.tip(this.why, 9000); this.sky = null; if (this.wait) { this.wait(); this.wait = null; } }
     else if (why && !this.told) { this.told = 1; this.a.tip(why === 'busy' ? 'いま混み合っていて、ほかの人とつながれません。ひとりで歩きながらお待ちください。' : 'ほかの人とつながっていません。ひとりで歩けます。つながり次第お知らせします。', 9000); } if (s === 'on') { if (this.told) this.feed('つながりました'); this.told = 0; this.why = ''; } this.bar();
   }
   // --- 届いた知らせ ---
@@ -42,7 +43,7 @@ export class Online {
   enter(d, quiet) { const o = this.mates.M.get(d.i), was = o && o.away, m = this.mates.add(d, quiet), k = this.id(d); if (was) this.skip.add(k); m.away = this.skip.has(k); if (d.r) this.phase(d.r); return m; } // 隠した人は、名前や姿が変わっても隠れたままにする
   phase(r) { const W = this.a.W, L = this.a.PLR; if (W && r[0] in W.sh && !(L.ride && L.ride.id === r[0])) W.sh[r[0]] = r[2]; }
   msg(o) {
-    if (o.t === 'gm') return this.duel.msg(o); const M = this.mates, me = this.net.i, t = Date.now();
+    if (o.t === 'gm') return this.duel.msg(o); if (o.t === 'sf') return this.hall.msg(o); const M = this.mates, me = this.net.i, t = Date.now();
     if (o.t === 'in') { const m = this.enter(o.p, o.q), g = this.gone.get(this.id(o.p)); this.gone.delete(this.id(o.p)); if (g) clearTimeout(g); else if (!o.q && !m.away) { this.feed(`${m.cut}さんが|来ました`, m.k); this.a.snd.tick(2); this.a.snd.pip(1320, .12, .3, .05, 'triangle', 1.002); } }
     else if (o.t === 'out') { this.duel.left(o.i); const m = M.drop(o.i); if (m && !m.away) { const k = this.id(m); this.gone.set(k, setTimeout(() => { this.gone.delete(k); this.feed(`${m.cut}さんが|帰りました`, m.k); }, 6000)); } }
     else if (o.t === 'me') { if (o.i === me) this.nick = o.n; else { const m = M.M.get(o.i); if (m) this.enter({ i: o.i, k: o.k, n: o.n, r: m.r }, true); } }
@@ -96,7 +97,7 @@ export class Online {
   titleUI() { const i = $('idc'); if (!i) return; i.textContent = ''; const d = el('span', '', 'nm'); d.append(el('small', 'あなたの姿と名前'), cut(el('b'), nameCut(this.name))); i.append(face(this.a.opt.who), d, el('span', '変える')); $('alt').hidden = !this.a.ready; $('apub').hidden = !this.inv; $('anew').hidden = !!this.inv; }
   label() { return this.inv ? this.inv[0] === 'f' ? '友だちの園に入る' : `${parkName(this.inv)}に入る` : 'みんなの園に入る'; }
   build() {
-    if (this.ui) return; this.ui = true; const a = this.a; $('pc').onclick = () => a.open('ev'); $('bact').onclick = () => a.open('sg');
+    if (this.ui) return; this.ui = true; this.hall.build(); const a = this.a; $('pc').onclick = () => a.open('ev'); $('bact').onclick = () => a.open('sg');
     const g = $('sga'), w = $('sgw'); ACTS.forEach(([k, t], i) => { const b = el('button'); b.append(svg(ICON[k]), el('span', t)); b.onclick = () => { a.open(null); this.act(i); }; g.append(b); }); WORDS.forEach((t, i) => { const b = el('button', t); b.onclick = () => { a.open(null); this.act(SAY + i); }; w.append(b); });
   }
   // 姿と名前を選ぶ画面の、名前の部分。書いている途中の文字は送らず、決定・改行・ほかを押したときに決める
@@ -116,7 +117,7 @@ export class Online {
     const b = $('evl'), s = this.net.state, a = this.a; b.textContent = ''; $('evt').textContent = this.mode === 'solo' ? 'ひとりで散歩中' : this.on ? parkName(this.net.g) : '同時プレイ'; $('evn').textContent = this.mode === 'solo' ? '' : this.on ? `${this.mates.size + 1}人（${CAP}人まで）` : this.why || 'つないでいます';
     if (this.on) { const L = [...this.mates.M.values()]; if (!L.length) b.append(el('p', this.mode === 'prv' ? 'まだほかの人はいません。招待リンクを送ると、友だちがここに来られます。' : 'まだほかの人はいません。だれかが来ると、ここに並びます。', 'none')); for (const m of L) { const r = el('div', '', 'pr'), d = el('span', '', 'nm'), w = el('span', m.away ? '表示していません' : this.spot(m)); d.append(cut(el('b'), m.cut), w); w.dataset.i = m.i; const go = el('button', 'そばへ'), no = el('button', m.away ? '表示する' : '隠す', 'sub'); go.disabled = m.away; go.onclick = () => this.visit(m); no.onclick = () => { m.away = !m.away; const k = this.id(m); if (m.away) this.skip.add(k); else this.skip.delete(k); this.people(); }; no.setAttribute('aria-label', m.away ? `${m.name}さんを表示する` : `${m.name}さんを自分の画面で隠す`); r.append(face(m.k), d, go, no); b.append(r); }
       // 掲示板の名前は、その人が帰ったあとも1日残る。いやな名前を消せるように、いない人もここに並べる
-      const day = this.topD === jday(this.net.now()), old = day ? this.top.slice(0, 5).filter(q => q.n !== this.nick && !L.some(m => m.n === q.n)) : []; if (old.length) b.append(el('h3', '星すくいの掲示板に出ている人'));
+      const day = this.topD === jday(this.net.now()), here = n => n === this.nick || L.some(m => m.n === n), old = day ? this.top.slice(0, 5).filter(q => !here(q.n)) : []; if (day) for (const t of this.hall.top.slice(0, 5)) for (const [k, n] of t.m) if (!here(n) && !old.some(q => q.n === n)) old.push({ k, n, p: t.p }); if (old.length) b.append(el('h3', '園の掲示板に出ている人'));
       for (const q of old) { const off = this.hid(q.n), r = el('div', '', 'pr'), d = el('span', '', 'nm'), no = el('button', off ? '表示する' : '隠す', 'sub'); d.append(cut(el('b'), nameCut(q.n)), el('span', off ? '表示していません' : `きょう ${Number(q.p).toLocaleString('ja-JP')}点`)); no.onclick = () => { if (off) { for (const k of [...this.skip]) if (k.slice(3) === q.n) this.skip.delete(k); } else this.skip.add(q.k + q.n); this.people(); }; no.setAttribute('aria-label', off ? `${q.n}さんを掲示板に表示する` : `${q.n}さんを自分の画面の掲示板で隠す`); r.append(face(q.k), d, no); b.append(r); } }
     $('evi').hidden = !this.on; $('evi').onclick = () => this.share(); const O = $('evo'); O.textContent = ''; const add = (t, f) => { const q = el('button', t); q.onclick = f; O.append(q); }; if (s === 'stop' && this.mode !== 'solo') add('もう一度つなぐ', () => { try { sessionStorage.removeItem('stella.sid'); } catch (_) { } this.net.sid = this.fresh().slice(2); this.go(this.net.g || 'auto'); }); if (this.mode !== 'prv') add('友だちだけの園をつくる', () => this.go('new')); if (this.mode !== 'pub') add('みんなの園に入る', () => this.go('auto')); if (this.mode !== 'solo') add('ひとりで歩く', () => this.go('solo'));
   }
