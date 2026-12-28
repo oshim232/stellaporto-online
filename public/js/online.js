@@ -34,7 +34,7 @@ export class Online {
     const first = !this.met, back = this.met === o.g; this.met = o.g; this.mode = o.g[0] === 'f' ? 'prv' : 'pub'; this.duel.clear(); this.mates.clear(); this.mates.me = { r: 0 }; for (const p of o.l) this.enter(p, true); this.tops(o.top); this.topsW(o.air); this.topG = o.g; this.nick = o.n; this.sky = o.sky || null; this.seed = 0; this.hall.hello(o.sf); this.fol.hello(o.fl, back);
     if (this.inv && this.inv !== o.g && this.inv[0] === 'v') this.feed(`招待された園は|満員でした。|${parkName(o.g)}に|入りました`); this.inv = ''; try { history.replaceState(history.state, '', o.g[0] === 'f' ? '#' + o.g : location.pathname + location.search); } catch (_) { }
     if (!back) { this.ch = -1; this.light(first || !this.a.playing); if (this.a.playing && !first) this.a.show(parkName(o.g), `${o.l.length + 1}人`); } else this.light(true);
-    const L = this.a.PLR; if (L && L.ride) this.board(L.ride, true); this.net.jump = true; if (this.wait) { this.wait(); this.wait = null; } this.bar();
+    const L = this.a.PLR; if (L && L.ride) this.board(L.ride, true); this.net.jump = true; if (this.wait) { this.wait(); this.wait = null; } this.owed(o.g); this.bar();
   }
   state(s, why) {
     if (s !== 'on' && s !== 'wait') { this.duel.clear(); this.hall.off(); this.mates.clear(); this.fol.by = []; } if (s === 'stop') { const T = { moved: '別の画面で開いたため、ここでは同時プレイを止めました。', full: 'この園は満員です。', park: 'この招待リンクは使えません。', many: '接続が多すぎるため、同時プレイを止めました。', version: '新しい版があります。ページを読み込み直してください。' }; this.why = T[why] || '同時プレイを止めました。'; this.a.tip(this.why, 9000); this.sky = null; if (this.wait) { this.wait(); this.wait = null; } }
@@ -55,7 +55,7 @@ export class Online {
     else if (o.t === 'ride') { if (o.i === me) { M.me = { r: o.r }; M.seats(); if (o.r) { this.res = o.r; this.seat(); } } else { M.ride(o.i, o.r); if (o.r) this.phase(o.r); } }
     else if (o.t === 'sky') { const w = this.sky; this.sky = { h: o.h, w: o.w, f: o.f, at: o.at }; const m = M.M.get(o.i); if (m && w && w.h !== o.h) this.feed(`${m.cut}さんが|時刻を|変えました`, m.k); this.light(false); if (this.a.sheet === 'tm') this.a.timeUI(); }
     else if (o.t === 'wing') { this.topsW(o.top); const m = M.M.get(o.i), s = Number(o.p).toLocaleString('ja-JP'); if (o.i === me) this.rankW(o); else if (m && !m.away) this.feed(`${m.cut}さんが|竜の冒険で|${s}点|${o.r === 1 ? '（この園で1位）' : ''}`, m.k); }
-    else if (o.t === 'star') { this.tops(o.top); const m = M.M.get(o.i), s = Number(o.p).toLocaleString('ja-JP'); if (o.i === me) this.rank(o); else if (m && !m.away) this.feed(`${m.cut}さんが|星すくいで|${s}点|${o.r === 1 ? '（この園で1位）' : ''}`, m.k); }
+    else if (o.t === 'star') { this.tops(o.top); const m = M.M.get(o.i), s = Number(o.p).toLocaleString('ja-JP'); if (o.i === me) { const q = this.a.mem.get('starq'); if (q && o.p >= q.p) this.a.mem.del('starq'); this.rank(o); } else if (m && !m.away) this.feed(`${m.cut}さんが|星すくいで|${s}点|${o.r === 1 ? '（この園で1位）' : ''}`, m.k); }
     this.bar(/^(do|pop|wear)$/.test(o.t));
   }
   // --- 園の時計・時刻・花火 ---
@@ -75,7 +75,10 @@ export class Online {
   // いま飛んでいる人のなかでの番号（ひとりのときは 0）。竜の色に使う
   seatNo() { const r = this.on && this.res; return r && r[0] === 'wing' ? r[1] : 0; }
   unride() { this.res = null; this.mates.me = { r: 0 }; this.mates.seats(); for (const r of this.a.W.rides) r.at = 0; if (this.on) this.net.send({ t: 'ride', r: 0 }); this.net.jump = true; }
-  star(p, c) { if (this.on) this.net.send({ t: 'star', p, c }); else this.keep(p); $('drr').textContent = ''; }
+  // 星すくいの得点を送る。サーバーから返事が来るまで端末に控え（starq）を残し、つながりが切れていたら、つなぎ直したときに送る
+  star(p, c) { $('drr').textContent = ''; if (this.mode === 'solo') return this.keep(p); const m = this.a.mem, d = jday(this.net.now()), g = this.topG || (this.mode === 'pub' ? 'v' : this.want), o = m.get('starq'); if (!(o && o.d === d && o.g === g && o.p > p)) m.set('starq', { p, c, d, g }); if (this.on) this.net.send({ t: 'star', p, c }); }
+  // 控えが残っていれば送る。友だちだけの園の記録は、同じ園にだけ送る
+  owed(g) { const m = this.a.mem, o = m.get('starq'); if (!o) return; if (o.d !== jday(this.net.now())) return m.del('starq'); if (o.g === g || (o.g[0] === 'v' && g[0] === 'v')) this.net.send({ t: 'star', p: o.p, c: o.c }); }
   // --- 本日の順位（星すくいの前の電光掲示板に出す）---
   tops(l) { this.top = l || []; this.topD = jday(this.net.now()); }
   // つながっていないときの自分の記録。その日の分だけを端末に残す

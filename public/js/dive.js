@@ -32,11 +32,11 @@ export class Dive {
   }
   unhook() { const h = this.R.hooks, i = h.indexOf(this.fx); if (i >= 0) h.splice(i, 1); }
   begin() {
-    this.unhook(); if (this.mode === 'sky') { this.cockS.hide(); for (const n of this.nozS) n.hide(); } this.R.visit(this.sc); this.home = this.PE.list; this.PE.list = this.cast; this.mode = 'sea'; this.d = 0; this.t = 0; this.turn = null; this.PLR.lookX = this.PLR.lookY = 0; this.pan = [0, 0]; this.score = 0; this.got = 0; this.chain = 0; this.best = 0; this.last = -9; this.fire = false; this.cool = 0; this.side = 1; this.bolts = []; this.fx.L.length = 0; this.fx.mist = .02; this.fx.dust = 1; this.said = 0; this.seen = this.aimT = 0; this.shots = 0; this.vis = 0; this.list = []; this.roll = 0; this.done = false; this.snap = 1;
+    this.unhook(); if (this.mode === 'sky') { this.cockS.hide(); for (const n of this.nozS) n.hide(); } this.R.visit(this.sc); this.home = this.PE.list; this.PE.list = this.cast; this.mode = 'sea'; this.d = 0; this.t = 0; this.turn = null; this.PLR.lookX = this.PLR.lookY = 0; this.pan = [0, 0]; this.score = 0; this.got = 0; this.chain = 0; this.best = 0; this.last = -9; this.fire = false; this.cool = 0; this.side = 1; this.bolts = []; this.fx.L.length = 0; this.fx.mist = .02; this.fx.dust = 1; this.said = 0; this.seen = this.aimT = 0; this.shots = 0; this.vis = 0; this.list = []; this.roll = 0; this.done = false; this.rec = null; this.snap = 1;
     for (const t of this.tg) { t.hp = t.HP; t.off = false; t.hit = 0; t.lit = false; this.hideT(t); } this.act = []; for (const c of this.sea.chests) c.o = c.go = 0; this.extra = []; this.ang = { free: 0 }; this.ax = innerWidth / 2; this.ay = innerHeight * .45; this.hud(true); $('dr').classList.remove('on');
   }
   exit() {
-    this.hud(false); $('dr').classList.remove('on'); this.snd.dive(0); if (this.mode === 'sea') this.surface(true); this.unhook(); this.mode = ''; if (this.dark) { this.dark = 0; this.dawn(); } if (this.cockS) { this.cockS.hide(); for (const n of this.nozS) n.hide(); } this.drop();
+    if (this.rec && !this.rec.seen) this.onKept(); this.hud(false); $('dr').classList.remove('on'); this.snd.dive(0); if (this.mode === 'sea') this.surface(true); this.unhook(); this.mode = ''; if (this.dark) { this.dark = 0; this.dawn(); } if (this.cockS) { this.cockS.hide(); for (const n of this.nozS) n.hide(); } this.drop();
   }
   // 海の側を片づけて、メモリーを返す
   drop() { if (!this.sea) return; const s = this.sea.sc; gl.deleteVertexArray(this.sc.vao); gl.deleteBuffer(s.vb); gl.deleteBuffer(s.eb); for (const b of this.sc.pts) { gl.deleteVertexArray(b.v); gl.deleteBuffer(b.b); } for (const p of Object.values(this.P)) freeProg(p); this.fx.free(); this.spare = null; this.sea = this.sc = this.fx = null; }

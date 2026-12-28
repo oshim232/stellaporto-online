@@ -32,7 +32,7 @@ export class Player {
   }
   // 1フレーム進め、カメラを返す
   update(dt, t) {
-    const W = this.W, K = this.keys, b = this.b; if (this.ride) return this.ride.view ? this.rideView(dt, t) : this.rideCam(dt, t);
+    const W = this.W, K = this.keys, b = this.b; if (this.ride) return typeof this.ride.view === 'function' ? this.rideView(dt, t) : this.rideCam(dt, t);
     let x = this.jx, y = this.jy; if (K.w || K.arrowup) y -= 1; if (K.s || K.arrowdown) y += 1; if (K.a) x -= 1; if (K.d) x += 1; if (K.arrowleft) this.yaw += dt * 1.8; if (K.arrowright) this.yaw -= dt * 1.8; if (K.arrowleft || K.arrowright) this.gaze = performance.now(); const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null; if (gp) { const d = v => Math.abs(v) < .16 ? 0 : v; x += d(gp.axes[0] || 0); y += d(gp.axes[1] || 0); this.yaw -= d(gp.axes[2] || 0) * dt * 2.4; this.pitch = clamp(this.pitch - d(gp.axes[3] || 0) * dt * 1.6, -1.25, 1.2); } if (this.hold) x = y = 0;
     const m = Math.min(1, Math.hypot(x, y)), run = this.run || K.shift || (gp && gp.buttons[7] && gp.buttons[7].pressed), top = run ? 5.6 : 2.35; if (m > .08) this.man = performance.now(); const au = m > .08 || this.hold || !this.lead ? null : this.lead(); /* ほかの人についていくあいだは、follow.js が進む向きと速さを決める */ const want = m > .08 ? m * top : au ? au.v : 0; this.v += clamp(want - this.v, -dt * 14, dt * 9); if (m > .08) { const a = Math.atan2(x, -y) * -1 + this.yaw; this.dir = a; } else if (au && au.v > .05) this.dir = au.a; const a = this.dir || 0, fx = -Math.sin(a), fz = -Math.cos(a), p = this.p;
     if (this.v > .02) { const s = this.v * dt, n = Math.max(1, Math.ceil(s / .16)); for (let i = 0; i < n; i++) { const o = [p[0], p[1], p[2]]; p[0] += fx * s / n; p[2] += fz * s / n; W.resolve(p, b.f.r); const h = W.groundAt(p[0], p[2], p[1], .52); if (W.ground.isWater(p[0], p[2]) && h < .1 && h > -50) { p[0] = o[0]; p[2] = o[2]; } } }
@@ -46,7 +46,7 @@ export class Player {
   }
   fov() { return (innerWidth < innerHeight ? 72 : 60) * PI / 180; }
   rideCam(dt, t) { if (this.ride.tick) this.ride.tick(dt); const c = this.ride.cam(t); let f = c.f || [-Math.sin(c.yaw), 0, -Math.cos(c.yaw)], up = c.up || [0, 1, 0]; const r = norm(cross(f, up)); up = cross(r, f); const cy = Math.cos(this.lookX), sy = Math.sin(this.lookX), cp = Math.cos(this.lookY), sp = Math.sin(this.lookY); const h = add(mul(f, cy), mul(r, -sy)), d = norm(add(mul(h, cp), mul(up, sp))); this.b.hide = true; this.eye = c.p; return { p: c.p, d, up, fov: this.fov() * 1.05, near: .15 }; }
-  // 自分の体も見せながら、乗り物の側がカメラを決める（星竜エルタニン）
+  // 自分の体も見せながら、乗り物の側がカメラを決める（星竜エルタニン）。星すくい潜水艇の view は、関数ではなくカメラの控え
   rideView(dt, t) { const c = this.ride.view(dt, t); this.b.t += dt; this.eye = c.p; return c; }
   go(x, y, z, yaw) { this.p = [x, y, z]; this.yaw = yaw; this.pitch = 0; this.face = yaw + PI; this.v = 0; this.vy = 0; this.sy = undefined; this.b.pm = null; }
 }
