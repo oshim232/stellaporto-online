@@ -2,8 +2,9 @@
 // だれも動いていないあいだは眠る（WebSocket Hibernation）ので、立ち止まっている時間は無料枠を使わない。
 // 眠るとメモリーの中身は消える。必要なことは、接続ごとの控え（attachment）と storage に残しておく
 import { DurableObject } from 'cloudflare:workers';
-import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, ATE, GOT, okAct, okKind, okTub, okWear, nameFix, unpack, inBox } from '../public/js/share.js';
+import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, ATE, GOT, okAct, okKind, okTub, okWear, nameFix, unpack, inBox, clock } from '../public/js/share.js';
 import { MAXPT } from '../public/js/wing-rules.js';
+import { car, choose, okSeat, slot } from '../public/js/parade-rules.js';
 import { Referee } from './duel.js';
 import { Fleet } from './crew.js';
 import { Escort } from './follow.js';
@@ -82,10 +83,10 @@ export class Park extends DurableObject {
   // 着がえ。身につけている物と、いま買った物（b）を伝える。持っているかどうかは、着がえた人の画面が見分ける
   worn(w) { return w && okWear(w) && w.some(n => n) ? w : 0; }
   dress(ws, p, o) { if (!okWear(o.w)) return; p.w = this.worn(o.w); this.save(ws, p); this.tell({ t: 'wear', i: p.i, w: p.w, b: Number.isInteger(o.b) && o.b > 0 && o.b < 1000 ? o.b : 0 }, ws, p); }
-  // 乗り物。先に乗っている人がいれば動きをそろえ、空いている席へ
+  // 乗り物。先に乗っている人がいれば動きをそろえ、空いている席へ。パレードでは、乗りたい席（s）か、その近くへ
   ride(ws, p, o) {
     if (!o.r) { if (!p.r) return; p.r = 0; this.save(ws, p); return this.tell({ t: 'ride', i: p.i, r: 0 }, null, p); } if (!RIDES.includes(o.r) || !num(o.h, -1e6, 1e6)) return; this.duel.left(p.i, 'ride');
-    const on = [...this.P.values()].filter(q => q !== p && q.r && q.r[0] === o.r), used = new Set(on.map(q => q.r[1])); let s = 0; while (used.has(s)) s++; p.r = [o.r, s, on.length ? on[0].r[2] : o.h]; this.save(ws, p); this.tell({ t: 'ride', i: p.i, r: p.r }, null, p);
+    const on = [...this.P.values()].filter(q => q !== p && q.r && q.r[0] === o.r), used = new Set(on.map(q => q.r[1])); let s = 0; if (o.r === 'parade') { const { s: at } = slot(clock(Date.now())); s = choose(okSeat(o.s) ? o.s : 0, used, i => car(i, at).go); } else while (used.has(s)) s++; p.r = [o.r, s, on.length ? on[0].r[2] : o.h]; this.save(ws, p); this.tell({ t: 'ride', i: p.i, r: p.r }, null, p);
   }
   // 時刻・空模様・花火。友だちだけの園でだけ変えられる
   weather(p, o) {

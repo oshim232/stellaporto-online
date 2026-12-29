@@ -42,7 +42,7 @@ export const okPark = s => /^v[1-8]$/.test(s) || /^f-[a-z2-9]{10}$/.test(s);
 export const parkName = s => s[0] === 'v' ? STARS[+s.slice(1) - 1] + 'の園' : '友だちだけの園';
 
 // 乗り物。席の番号はサーバーが決める
-export const RIDES = ['mono', 'coaster', 'ferris', 'crsl', 'swings', 'spin', 'ship', 'cups', 'octo', 'drop', 'dive', 'crew', 'wing'];
+export const RIDES = ['mono', 'coaster', 'ferris', 'crsl', 'swings', 'spin', 'ship', 'cups', 'octo', 'drop', 'dive', 'crew', 'wing', 'parade'];
 
 // 園の時計（秒）。乗り物・水面・花火の動きを全員でそろえる。6時間でひと回りする
 export const LOOP = 21600, clock = ms => (ms / 1000 + 1700) % LOOP;

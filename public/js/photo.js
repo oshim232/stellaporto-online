@@ -22,7 +22,8 @@ export class Photo {
   constructor(on) { this.net = on; this.a = on.a; this.on = false; this.me = 1; this.fr = 0; this.po = 0; this.sd = 0; this.z = 1; this.zs = 1; this.burst = null; this.box = null; this.shot = null; this.cur = null; this.urls = []; this.pt = 0; this.n = this.a.mem.get('shots', 0);
     $('phx').onclick = () => this.stop(); $('phc').onclick = () => this.shoot(); $('pha').onclick = () => { this.stop(); this.a.open('al'); }; $('phz').oninput = e => this.zoom(+e.target.value); $('pvs').onclick = () => this.save(); $('pvh').onclick = () => this.send(); $('pvg').onclick = () => this.back(); $('pvd').onclick = () => this.trash(); }
   bind() { this.on = false; this.burst = null; this.hide(); const me = this; this.a.R.hooks.push({ prep(r, cam) { if (!me.on || !me.self || !r.dynLights) return; const R = norm(cross(cam.d, [0, 1, 0])); r.dynLights.push({ p: [0, 1, 2].map(i => cam.p[i] + R[i] * .7 + (i === 1 ? .55 : 0)), r: Math.min(9, me.D + 3.5), c: [5.7, 5.1, 4.1].map(v => v * clamp(me.D * me.D / 6, .25, 1.7)) }); } }); } // 自分を撮るときは、カメラの横からほんのり照らす。日かげや夜でも、顔が暗くならない
-  get pose() { return this.me && !this.a.PLR.ride ? POSE[this.po][0] : null; }
+  // パレードの山車の上では、選んだときだけポーズをとる（「そのまま」なら、踊りつづける）
+  get pose() { const r = this.a.PLR.ride; return r ? r.body && this.po ? POSE[this.po][0] : null : this.me ? POSE[this.po][0] : null; }
   toggle() { if (!$('pv').hidden) return; if (this.on) this.stop(); else this.start(); }
   // n: はじめに選ぶ枠（買った枠の番号）
   start(n) {
@@ -32,7 +33,7 @@ export class Photo {
   stop() { if (!this.on || this.burst) return; this.on = false; const L = this.a.PLR; if (L) { L.hold = null; L.b.pose = ''; } this.hide(); this.a.cut(); }
   hide() { $('hud').classList.remove('photo'); $('ph').hidden = true; $('phw').className = ''; }
   say(t) { const e = $('pho'); e.textContent = t; e.className = 'on'; clearTimeout(this.sT); this.sT = setTimeout(() => { e.className = ''; }, 3600); }
-  where() { const L = this.a.PLR; if (L.ride) return L.ride.n; const z = this.a.zone(L.p); return z ? z.n : 'ステラポルト'; }
+  where() { const L = this.a.PLR; if (L.ride) return L.ride.nm || L.ride.n; const z = this.a.zone(L.p); return z ? z.n : 'ステラポルト'; }
   info() { return { place: this.where(), date: day(new Date()), no: this.n + 1 }; }
 
   // --- 操作 ---
@@ -44,7 +45,7 @@ export class Photo {
   get self() { return this.me && !this.a.PLR.ride; }
   fov() { const tall = this.box && this.box.h > this.box.w; return 2 * Math.atan(Math.tan((tall ? 62 : 50) * PI / 360) * this.zs); }
   ui() {
-    const a = this.a, ride = !!a.PLR.ride, chip = (box, t, on, f, k) => { const b = el('button', t, k); b.setAttribute('aria-pressed', on); b.onclick = f; box.append(b); return b; }, sg = $('phs'), P = $('php'), F = $('phf'); sg.textContent = P.textContent = F.textContent = ''; sg.hidden = ride; P.hidden = !this.self; $('phk').hidden = !this.self; $('phz').value = Math.round(-50 * Math.log2(this.z));
+    const a = this.a, ride = !!a.PLR.ride, chip = (box, t, on, f, k) => { const b = el('button', t, k); b.setAttribute('aria-pressed', on); b.onclick = f; box.append(b); return b; }, sg = $('phs'), P = $('php'), F = $('phf'); sg.textContent = P.textContent = F.textContent = ''; sg.hidden = ride; P.hidden = !this.self && !(ride && a.PLR.ride.body && !a.PLR.fp); $('phk').hidden = !this.self; $('phz').value = Math.round(-50 * Math.log2(this.z));
     [['自分を撮る', 1], ['景色を撮る', 0]].forEach(([t, v]) => chip(sg, t, this.me === v, () => { if (this.me === v) return; this.me = v; this.z = 1; this.ui(); a.cut(); })); POSE.forEach(([k, t], i) => chip(P, t, this.po === i, () => { this.po = i; this.pt = 0; a.snd.tick(1); this.ui(); this.see(P); })); $('phk').lastChild.textContent = SIDE[this.sd][1]; $('phk').onclick = () => { this.sd = (this.sd + 1) % 3; a.snd.tick(1); this.ui(); };
     FR.forEach(([k, t, id], i) => { const own = !id || this.net.shop.have.has(id); if (!own && i > 7) return; chip(F, t, this.fr === i, () => { if (!own) return this.say(`${SHOPS[soldAt(id)[0]].n}で売っています。`); this.fr = i; a.snd.tick(1); this.ui(); this.see(F); this.draw(); }, own ? '' : 'no'); }); this.draw();
   }

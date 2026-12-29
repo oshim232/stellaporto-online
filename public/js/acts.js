@@ -1,6 +1,7 @@
 // しぐさ：長さ（秒）と、キャラクター16体の体・腕の動かし方。
 // 腕の短い体でも見分けがつくよう、体ごとの動き（跳ねる・かたむく・回る）と、空いている腕の動きを組み合わせる
 import { PI, TAU, clamp, mix, smooth } from './math.js';
+import { danceM, danceU } from './parade-dance.js';
 export const LAST = { wave: 3, cheer: 3.2, clap: 3.2, bow: 2.7, point: 3, photo: 3.4, dance: 6.6, heart: 2.6, eat: 2.4 };
 // ポップコーンをひとくち食べる進み具合（続けて食べるときは、同じ長さでくり返す）。k 手をのばす度合い、m 入れ物（0）から口（1）へ、dig 中をさぐる、has 1つぶを持っている、chew もぐもぐする
 export const bite = T => { T %= LAST.eat; const on = (a, b) => T > a && T < b; return { T, k: smooth(0, .34, T) * (1 - smooth(1.24, 1.72, T)), m: smooth(.62, .98, T), dig: on(.34, .62) ? Math.sin((T - .34) / .28 * PI) : 0, has: on(.5, 1.12), chew: smooth(1.05, 1.2, T) * (1 - smooth(2.05, 2.35, T)) }; };
@@ -77,9 +78,10 @@ export function swing(o, u, d, k, lim) {
 
 // ============ 向かい合って遊ぶミニゲームの動き ============
 // jan じゃんけん・hoi 指をさす・turn 顔を向ける（T は「じゃん」「あっち」を 0 とした秒。拍は .48 秒おき、.96 秒で決まる。負なら待っているあいだ）
+// para パレードの振り付け（parade-dance.js）
 // aim 早うちの構え・toss 星を投げる・box 格闘の構え・punch・kick・guard・hurt・comet 必殺技・dizzy 目が回る・flop しりもち・gloom しょんぼり
 // du: { dir: 向き（0 上 1 右 2 下 3 左、自分から見て）, arm: パンチの腕（1 左、-1 右） }
-export const DUEL = new Set(['jan', 'hoi', 'turn', 'aim', 'toss', 'box', 'punch', 'kick', 'guard', 'hurt', 'comet', 'dizzy', 'flop', 'gloom']);
+export const DUEL = new Set(['jan', 'hoi', 'turn', 'aim', 'toss', 'box', 'punch', 'kick', 'guard', 'hurt', 'comet', 'dizzy', 'flop', 'gloom', 'para']);
 const NIL = {}, BT = .48, HIT = .96, sway = (T, a, b) => a * Math.sin(T * b), side = d => d === 3 ? 1 : d === 1 ? -1 : 0; // side: 向きが左なら 1、右なら -1
 // 拍に合わせて上下する手（0 下 1 上）と、決まるときに前へ出る度合い
 const pump = T => T < -.24 ? .62 + .08 * Math.sin(T * 5) : T < HIT ? .5 - .5 * Math.cos(T / BT * TAU) : 0, out = (T, at = HIT, w = .07) => smooth(at - w, at + w * .6, T);
@@ -89,6 +91,7 @@ const jolt = T => T < .05 ? T / .05 : Math.exp(-(T - .05) * 4.6), reachP = T => 
 // キャラクター16体。手の行き先は見本の px
 function face2(q, T, c, du) {
   const f = c.free, { hw, cy, gy, zf } = c, X = side(du.dir), set = (s, x, y, z) => { const A = s > 0 ? M.L : M.R; A[0] = (c.cx || 0) + x; A[1] = y; A[2] = z; A[3] = 1; }; M.hide = 1; M.arm = 1.62; M.off = 9; // のびすぎて体から離れないように
+  if (q === 'para') return danceM(T, c, du, M, hand, both);
   if (q === 'jan') { const u = pump(T), o = out(T); hand(c, f, mix(hw * .62, hw * .28, o), mix(gy - 16 + 96 * u, gy + 30, o), mix(zf - 4, zf + 74, o)); M.y = .05 * u * (1 - o) + .05 * bump(T, HIT + .02, .07); M.a = mix(.10 * (1 - u), .16, o); M.w = -f * .22 * o; M.dz = .12 * o; M.ha = -.12 * o; M.sq = 1 - .06 * (1 - u) * (1 - o); M.fun = .6; }
   else if (q === 'hoi') { // 指で相手の鼻先をねらい、決まる拍でさっと向きを変える
     const o = out(T, HIT, .05), w = T > -.1 && T < HIT ? 1 : .35, x0 = f * hw * .3 + 14 * w * Math.sin(T * 13), y0 = cy - 12 + 14 * w * Math.cos(T * 13), P = X ? [X * (hw + 74), cy - 6, 40] : du.dir === 0 ? [f * hw * .42, cy + 150, 30] : [f * hw * .34, gy - 96, zf + 30]; set(f, mix(x0, P[0], o), mix(y0, P[1], o), mix(zf + 62, P[2], o));
@@ -112,12 +115,12 @@ function face2(q, T, c, du) {
 }
 
 // 来園者。手の行き先は、肩からの向き（腕の長さが1。x は外が＋）。足首の行き先は、立っているときからのずれ（脚の長さが1）
-// y 腰の高さ z 前へのずれ a w r 体の前後・回り・左右 ta tw tr 胸 ha hb hr 頭 sit しりもちの度合い  L R 手 [外, 上, 前, 効き]  l q 左右の足 [外, 上, 前, つま先]
-const U = { y: 0, z: 0, a: 0, w: 0, r: 0, ta: 0, tw: 0, tr: 0, ha: 0, hb: 0, hr: 0, sit: 0, L: [0, 0, 0, 0], R: [0, 0, 0, 0], l: [0, 0, 0, 0], q: [0, 0, 0, 0] };
+// x 横（左が＋。脚の長さが1） y 腰の高さ z 前へのずれ a w r 体の前後・回り・左右 ta tw tr 胸 ha hb hr 頭 sit しりもちの度合い  L R 手 [外, 上, 前, 効き]  l q 左右の足 [外, 上, 前, つま先]
+const U = { x: 0, y: 0, z: 0, a: 0, w: 0, r: 0, ta: 0, tw: 0, tr: 0, ha: 0, hb: 0, hr: 0, sit: 0, L: [0, 0, 0, 0], R: [0, 0, 0, 0], l: [0, 0, 0, 0], q: [0, 0, 0, 0] };
 const arm = (s, x, y, z) => { const A = s > 0 ? U.L : U.R; A[0] = x; A[1] = y; A[2] = z; A[3] = 1; }, foot = (s, x, y, z, p = 0) => { const A = s > 0 ? U.l : U.q; A[0] = x; A[1] = y; A[2] = z; A[3] = p; };
 export function man(q, T, f, two, du) { // f: 主に使う腕（1 左、-1 右） two: 両手が空いている
   du = du || NIL;
-  for (const k in U) typeof U[k] === 'number' ? U[k] = 0 : U[k].fill(0); const X = side(du.dir);
+  for (const k in U) typeof U[k] === 'number' ? U[k] = 0 : U[k].fill(0); const X = side(du.dir); if (q === 'para') { danceU(T, du, U, arm, foot); return U; }
   if (q === 'jan') { const u = pump(T), o = out(T); arm(f, mix(.16, -.06, o), mix(-.66 + .74 * u, -.1, o), mix(.52, .95, o)); arm(-f, .36, -.62, .02); U.tw = -f * (.10 + .30 * o); U.hb = f * .26 * o; U.ta = .05 + .06 * (1 - u) * (1 - o) + .1 * o; U.z = .10 * o; U.y = -.015 - .02 * (1 - u) * (1 - o) - .02 * o; foot(f, .05, 0, .13 * o); foot(-f, .05, 0, -.08 * o); }
   else if (q === 'hoi') {
     const o = out(T, HIT, .05), w = T > -.1 && T < HIT ? 1 : .35, a = [.0 + .06 * w * Math.sin(T * 13), .16 + .06 * w * Math.cos(T * 13), .95], P = X ? X === f ? [.96, .16, .16] : [-.72, .12, .62] : du.dir === 0 ? [.1, 1, .12] : [.06, -.66, .72]; arm(f, ...a.map((v, i) => mix(v, P[i], o))); arm(-f, .36, -.62, .02);

@@ -15,6 +15,7 @@ import { buildLands, mountH, MT } from './w-lands.js';
 import { buildOuter } from './w-outer.js';
 import { popStands } from './pop-stand.js';
 import { buildRoost } from './w-roost.js';
+import { buildParade } from './w-parade.js';
 import { shopProtos, buildShops } from './w-shops.js';
 import { gulls } from './fx.js';
 
@@ -46,7 +47,7 @@ export class Ground {
 export async function buildWorld(q, tick) {
   const W = new Scene(q), g = W.g; W.ground = new Ground(q.gmap || 1536); W.signs = new Signs(2048, 2816, q.sgn || 1); W.dyn = []; W.zones = []; W.rides = []; W.q = q; W.fount = []; W.jets = []; W.seats = []; W.sh = { mono: 0, coaster: 0, ferris: 0 };
   defineTrees(W); defineProps(W); shopProtos(W); await tick(.1);
-  const steps = [buildStation, buildGate, buildGalleria, buildHub, buildCastle, buildLands, buildShops, buildOuter, popStands, buildRoost]; for (let i = 0; i < steps.length; i++) { g.m.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); g.st.length = 0; g.uvs = 1; g.ao = 1; const r = steps[i](W); if (r && r.then) await r; if (g.st.length) console.warn('matrix stack', steps[i].name, g.st.length); await tick(.15 + .6 * (i + 1) / steps.length); }
+  const steps = [buildStation, buildGate, buildGalleria, buildHub, buildCastle, buildLands, buildShops, buildOuter, popStands, buildRoost, buildParade]; for (let i = 0; i < steps.length; i++) { g.m.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); g.st.length = 0; g.uvs = 1; g.ao = 1; const r = steps[i](W); if (r && r.then) await r; if (g.st.length) console.warn('matrix stack', steps[i].name, g.st.length); await tick(.15 + .6 * (i + 1) / steps.length); }
   // 平らな地面（舗装はシェーダーが塗り分ける）
   W.use('ground'); W.layer('ground'); g.set('paver', [1, 1, 1]); const n = 12; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x0 = AREA.x0 + AREA.w * i / n, x1 = AREA.x0 + AREA.w * (i + 1) / n, z0 = AREA.z0 + AREA.d * j / n, z1 = AREA.z0 + AREA.d * (j + 1) / n; g.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0]); }
   friendWalls(W); gulls(W); await tick(.78); const [a, b] = W.ground.textures(); W.pruned = W.prune((x, z) => W.ground.at(x, z)); await tick(.82); const sc = W.finish(); await tick(.84); W.mapCv = drawMap(W); await tick(.87); sc.gA = a; sc.gB = b; sc.gM = [AREA.x0, AREA.z0, 1 / AREA.w, 1 / AREA.d]; sc.gId = new Float32Array([MID.grass, MID.setts, MID.marble, MID.herring, MID.aggregate, MID.skytile, MID.paver, MID.lime]);

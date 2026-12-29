@@ -10,7 +10,8 @@ const GAP = 1.5, LINE = 1.3, SIDE = 1.15, // 相手とのあいだ、何人か�
   REST = 1300, // スティックで自分で歩いたあと、またついていくまで（ミリ秒）
   LOST = 40e3, BACK = 6e5, // 見えなくなった相手を待つ長さと、そのあと戻ってきたときに、また、ついていくかを聞く長さ
   CARD = 13e3, UNDO = 25e3, DULL = 500, // 知らせの札と「取り消す」を出しておく長さ。札が出てすぐは、押しても受けつけない（出た拍子に押してしまうのを防ぐ）
-  GAME = /^(dive|crew|wing)$/; // 1人ずつ遊ぶ乗り物。いっしょには乗らず、乗り場の近くで待つ
+  GAME = /^(dive|crew|wing)$/, // 1人ずつ遊ぶ乗り物。いっしょには乗らず、乗り場の近くで待つ
+  OWN = /^(dive|crew|wing|parade)$/; // 乗るのも降りるのも、相手に合わせず自分で決める乗り物（パレードは、星コインを使うので）
 const $ = id => document.getElementById(id), el = (t, x, k) => { const e = document.createElement(t); if (x) e.textContent = x; if (k) e.className = k; return e; }, cut = (e, t) => { e.textContent = ''; t.split('|').forEach((x, i) => { if (i) e.append(document.createElement('wbr')); e.append(x); }); return e; };
 const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), bare = t => t.replace(/\|/g, '');
 
@@ -60,12 +61,12 @@ export class Follow {
     const now = performance.now(), a = this.a, L = a.PLR; this.cards(now); if (!this.i || !L) return; if (!this.on.on) { this.t0 = now; this.go = false; return; }
     if (this.st === 'ask') { if (now - this.t0 > 6000) { this.clear(); this.chips(); a.tip('ついていけませんでした。もう一度お試しください。', 5000); } return; }
     const m = this.mate(); if (!m) { if (this.st !== 'lost') this.miss(); else if (now - this.t0 > LOST) { const w = this.who; this.clear(); this.last = { ...w, t: now }; this.chips(); this.on.feed(`${w.cut}さんを|見失いました。|ついていくのを|終わります`, w.k); } return; }
-    if (m.away) return this.stop(); const mine = now - (L.man || 0) < REST, busy = !!a.sheet || !!L.hold || this.on.photo.on || !!this.on.duel.mine || a.leaving() || now < this.wait || $('black').classList.contains('on'), was = this.idle; this.go = this.idle = false; if (this.out && !busy) { this.out = 0; if (L.ride && !GAME.test(L.ride.id) && !(m.r && m.r[0] === L.ride.id)) { this.wait = now + 1200; return a.off(); } } // 乗り物に乗っているときに「ついていく」を押したら、すぐ降りる
+    if (m.away) return this.stop(); const mine = now - (L.man || 0) < REST, busy = !!a.sheet || !!L.hold || this.on.photo.on || !!this.on.duel.mine || a.leaving() || now < this.wait || $('black').classList.contains('on'), was = this.idle; this.go = this.idle = false; if (this.out && !busy) { this.out = 0; if (L.ride && !OWN.test(L.ride.id) && !(m.r && m.r[0] === L.ride.id)) { this.wait = now + 1200; return a.off(); } } // 乗り物に乗っているときに「ついていく」を押したら、すぐ降りる
     if (m.r) this.aboard(m, L, busy || mine, now); else {
-      this.trace(m, now); if (this.rd) { const on = L.ride && L.ride.id === this.rd && this.sat && !GAME.test(this.rd); this.rd = ''; this.sat = 0; this.re = 1; if (on && !a.leaving()) { this.wait = now + 1200; a.off(); return; } } // 相手が降りたら、いっしょに降りる
+      this.trace(m, now); if (this.rd) { const on = L.ride && L.ride.id === this.rd && this.sat && !OWN.test(this.rd); this.rd = ''; this.sat = 0; this.re = 1; if (on && !a.leaving()) { this.wait = now + 1200; a.off(); return; } } // 相手が降りたら、いっしょに降りる
       if (L.ride || mine) this.re = 1; else if (!busy) this.walk(m, L, dt, now);
     }
-    if (this.idle !== was) this.chips();
+    if (this.idle !== was || this.how() !== this.saw) this.chips();
   }
   // 相手の歩いた跡をためる。急に遠くへ動いたら、飛び移ったとみなす
   trace(m, now) { if (!m.on) return; const s = this.seen, p = this.seen = [m.x, m.y, m.z], q = this.path, lim = 2.2 + 7 * clamp((now - (this.tt || now)) / 1000); this.tt = now; if (!s || flat(s, p) > lim || Math.abs(s[1] - p[1]) > lim || q.length > 130) { this.path = []; this.re = 1; return; } const l = q[q.length - 1] || s; if (flat(l, p) > .3) q.push(p); else this.seen = q.length ? p : l; }
@@ -94,9 +95,12 @@ export class Follow {
   // 相手が乗り物に乗っているあいだ
   aboard(m, L, busy, now) {
     const a = this.a, id = m.r[0], r = a.W.rides.find(q => q.id === id); this.path = []; this.seen = null; if (!r) return; if (this.rd !== id) { this.rd = id; this.sat = 0; } if (L.ride) { if (L.ride.id === id) this.sat = 1; return; }
+    if (id === 'parade') { this.idle = true; if (!this.sat && !busy && r.cost !== undefined) { this.sat = 1; this.join(r, m); } return; } // パレードは、星コインを使うので、聞いてからにする
     if (GAME.test(id) || this.sat) { this.idle = true; if (!busy && flat(L.p, [r.x, 0, r.z]) > 26 && now - this.hopT > 1500) { this.hopT = now; this.wait = now + 1300; this.hopping = 1; a.travel(r.x, r.y, r.z, r.out === undefined ? 0 : r.out); this.hopping = 0; } return; } // 先に自分で降りたときも、下で待つ
     if (busy) return; this.sat = 1; this.wait = now + 1600; this.on.feed(`${this.who.cut}さんと|いっしょに|乗ります`, this.who.k); a.board(r);
   }
+  // 相手がパレードに乗ったとき。「いっしょに乗る」を選んだら、同じ山車へ
+  join(r, m) { const n = r.cost; this.Q = this.Q.filter(v => v.id !== 'pd'); if (this.c && this.c.id === 'pd') this.shut(); /* 「見に行く」の札（parade-ui.js）は、こちらに替える */ this.ask({ id: 'par', ms: 25e3, k: m.k, t: `${this.who.cut}さんが|パレードに|乗りました`, s: n ? `星コイン${n}枚で、|いっしょに|踊れます。` : 'いっしょに|踊れます。', a: ['いっしょに乗る', () => { const L = this.a.PLR; if (L.ride || this.a.leaving()) return; r.near(m.r && m.r[1]); this.a.board(r); }], b: ['ここで待つ'], off: () => !m.r || m.r[0] !== 'parade' || !!this.a.PLR.ride }); }
   // 進む向きと速さ。player.js が、スティックを倒していないあいだ、毎コマ聞いてくる
   lead() {
     const m = this.go && this.mate(); if (!m) { this.mv = false; return null; } const L = this.a.PLR, dt = Math.min(.08, (performance.now() - (this.lt || 0)) / 1000); this.lt = performance.now(); const p = L.p, q = this.path, C = this.a.CR, end = [m.x, m.y, m.z];
@@ -157,9 +161,11 @@ export class Follow {
   }
   shut() { this.c = null; $('fq').hidden = true; }
   list() { if (this.a.sheet === 'ev') this.on.people(); }
+  // 左上の札に書く、いまの様子
+  how() { const L = this.a.PLR, R = L && L.ride, m = this.mate(); return this.st === 'lost' || !this.on.on ? 'さがしています' : this.idle ? 'もどるのを待っています' : !R ? 'あとを歩いています' : !(m && m.r && m.r[0] === R.id) ? '降りたら追いかけます' : R.id === 'parade' ? 'いっしょに踊っています' : 'いっしょに乗っています'; }
   // 左上の札：ついていく相手と、ついてきている人の数
   chips() {
-    const on = this.on.mode !== 'solo', f = $('cfl'), b = $('cby'), w = this.who, t = this.st === 'lost' || !this.on.on ? 'さがしています' : this.idle ? 'もどるのを待っています' : 'あとを歩いています', key = on && w ? w.k + w.n + t : ''; f.hidden = !key; if (key && f.dataset.k !== key) { f.dataset.k = key; f.textContent = ''; const d = el('span', '', 'nm'); d.append(cut(el('b'), w.cut), el('i', t)); f.append(face(w.k), d, el('u', 'やめる')); f.setAttribute('aria-label', `${w.n}さん：${t}。押すと、ついていくのをやめます`); }
+    const on = this.on.mode !== 'solo', f = $('cfl'), b = $('cby'), w = this.who, t = this.saw = this.how(), key = on && w ? w.k + w.n + t : ''; f.hidden = !key; if (key && f.dataset.k !== key) { f.dataset.k = key; f.textContent = ''; const d = el('span', '', 'nm'); d.append(cut(el('b'), w.cut), el('i', t)); f.append(face(w.k), d, el('u', 'やめる')); f.setAttribute('aria-label', `${w.n}さん：${t}。押すと、ついていくのをやめます`); }
     const n = on ? this.by.filter(i => { const m = this.mate(i); return m && !m.away; }).length : 0; b.hidden = !n; if (n) b.lastElementChild.textContent = `ついてくる人 ${n}人`;
   }
   // 「追いはらった人」の欄。園につながっていなくても出す

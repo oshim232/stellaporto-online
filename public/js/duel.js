@@ -73,10 +73,10 @@ export class Duels {
   where(i, m, s) { const L = this.PLR, q = this.mate(i); if (i === this.on.net.i) return { x: L.p[0], y: L.p[1], z: L.p[2], a: L.face }; if (q && q.on) return { x: q.x, y: q.y, z: q.z, a: q.a }; const [x, z] = m.spot(s, SIDE); return { x, y: m.s.y, z, a: s ? m.s.a + PI : m.s.a }; }
 
   // --- 誘う・受ける ---
-  invite(m, g) { if (this.mine || !this.on.on || this.PLR.ride) return; const no = !this.mate(m.i) ? 'gone' : m.r ? 'ride' : this.apart(m) > NEAR ? 'far' : ''; if (no) return this.a.tip(this.ui.why(no, m.name), 5000); if (!this.stage(this.PLR.p, [m.x, m.y, m.z], g)) return this.a.tip('ここは場所がせまくて遊べません。もう少し広い所で誘ってください。', 5000); this.ask = { i: m.i, g, t: performance.now(), ms: TM.ASK }; this.send({ q: 'ask', i: m.i, g }); this.ui.card(); }
+  invite(m, g) { if (this.mine || !this.on.on || this.PLR.ride) return; const no = !this.mate(m.i) ? 'gone' : m.r ? 'ride' : this.apart(m) > NEAR ? 'far' : ''; if (no) return this.a.tip(this.ui.why(no, m.name), 5000); if (!this.stage(this.PLR.p, [m.x, m.y, m.z], g)) return this.a.tip(this.tight(this.PLR.p, 'もう少し広い所で誘ってください。'), 5000); this.ask = { i: m.i, g, t: performance.now(), ms: TM.ASK }; this.send({ q: 'ask', i: m.i, g }); this.ui.card(); }
   apart(m) { const p = this.PLR.p; return Math.hypot(m.x - p[0], m.z - p[2]); }
   stop() { if (!this.ask) return; this.ask = null; this.send({ q: 'stop' }); this.ui.card(); }
-  reply(y, w) { const n = this.inn; if (!n) return; this.inn = null; this.ui.card(); if (!y) return this.send({ q: 'ans', i: n.i, y: 0, w }); const m = this.mate(n.i), s = m && m.on && this.stage([m.x, m.y, m.z], this.PLR.p, n.g); if (!s && m && m.on && this.apart(m) <= NEAR) { this.a.tip('ここは場所がせまくて遊べません。広い所へ移ってから遊んでください。', 5000); return this.send({ q: 'ans', i: n.i, y: 0, w: 'place' }); } this.stop(); this.send({ q: 'ans', i: n.i, y: 1, s: s || 0 }); }
+  reply(y, w) { const n = this.inn; if (!n) return; this.inn = null; this.ui.card(); if (!y) return this.send({ q: 'ans', i: n.i, y: 0, w }); const m = this.mate(n.i), s = m && m.on && this.stage([m.x, m.y, m.z], this.PLR.p, n.g); if (!s && m && m.on && this.apart(m) <= NEAR) { this.a.tip(this.tight(this.PLR.p, '広い所へ移ってから遊んでください。'), 5000); return this.send({ q: 'ans', i: n.i, y: 0, w: 'place' }); } this.stop(); this.send({ q: 'ans', i: n.i, y: 1, s: s || 0 }); }
   msg(o) {
     if (!this.W || !this.PLR || !this.a.playing) { if (o.q === 'ask') this.send({ q: 'ans', i: o.i, y: 0, w: 'ride' }); if (o.q !== 'over') return; } // 園を組み立て直しているあいだは受けない
     if (o.q === 'ask') { const m = this.mate(o.i), n = { i: o.i, g: o.g, t: performance.now(), ms: o.ms }; this.inn = n; if (!m || m.away || !game(o.g)) return this.reply(0, 'no'); if (!this.a.opt.game) return this.reply(0, 'off'); if (this.PLR.ride || this.mine) return this.reply(0, 'ride'); this.ui.card(); this.snd.duel('call'); return; } // 「隠す」にした人からのお誘いは、だまって断る
@@ -100,13 +100,14 @@ export class Duels {
   left(i) { const b = this.by.get(i); if (b && b[0] !== this.mine) this.drop(b[0], '', -1); /* 見えなくなった人の勝負は、もう映さない */ if (this.ask && this.ask.i === i) { this.ask = null; this.ui.card(); } if (this.inn && this.inn.i === i) { this.inn = null; this.ui.card(); } }
 
   // --- 舞台さがし ---
-  // 2人の近くで、まっすぐ向かい合えて、平らで、何もない線を探す。[中心 x y z, a から見た b の向き, 半分の長さ]
+  tight(p, t) { return this.W.way && this.W.way(p[0], p[2], 5).length ? 'ここは|パレードの|通り道です。|少しはなれた|所で|遊んでください。' : 'ここは場所がせまくて遊べません。' + t; }
+  // 2人の近くで、まっすぐ向かい合えて、平らで、何もない線を探す。パレードの通り道はよける。[中心 x y z, a から見た b の向き, 半分の長さ]
   stage(A, B, g) {
-    const W = this.W, need = g === 'fight' ? RIM[0] : 1.2, want = g === 'fight' ? RIM[1] : 1.7, mx = (A[0] + B[0]) / 2, mz = (A[2] + B[2]) / 2, y0 = Math.abs(A[1] - B[1]) < 1.2 ? (A[1] + B[1]) / 2 : B[1], a0 = Math.atan2(B[0] - A[0], B[2] - A[2]); let best = null, bs = -1e9;
-    for (const [r, n] of [[0, 1], [.7, 6], [1.4, 8], [2.3, 10], [3.3, 12]]) {
+    const W = this.W, need = g === 'fight' ? RIM[0] : 1.2, want = g === 'fight' ? RIM[1] : 1.7, mx = (A[0] + B[0]) / 2, mz = (A[2] + B[2]) / 2, y0 = Math.abs(A[1] - B[1]) < 1.2 ? (A[1] + B[1]) / 2 : B[1], a0 = Math.atan2(B[0] - A[0], B[2] - A[2]), way = W.way ? W.way(mx, mz, 11) : [], hit = (x, z) => way.some(w => (w[0] - x) ** 2 + (w[1] - z) ** 2 < 7.3); let best = null, bs = -1e9;
+    for (const [r, n] of [[0, 1], [.7, 6], [1.4, 8], [2.3, 10], [3.3, 12], ...(way.length ? [[4.2, 16], [5, 18]] : [])]) {
       if (best && bs > want * 3 - r * .8) break; for (let j = 0; j < n; j++) {
-        const x = mx + Math.sin(j / n * TAU) * r, z = mz + Math.cos(j / n * TAU) * r, y = W.groundAt(x, z, y0 + .4, .7); if (y < -50 || Math.abs(y - y0) > 1 || !W.free(x, z, y, .45)) continue;
-        for (const d of [0, .35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4]) { const a = a0 + d, L = [1, -1].map(s => { let l = 0; for (let e = .3; e <= want + .001; e += .2) { const X = x + Math.sin(a) * e * s, Z = z + Math.cos(a) * e * s, h = W.groundAt(X, Z, y + .3, .5); if (h < -50 || Math.abs(h - y) > .22 || !W.free(X, Z, h, .45)) break; l = e; } return l; }), c = (L[0] - L[1]) / 2, h = Math.min(want, (L[0] + L[1]) / 2); if (h < need) continue; const v = h * 3 - (r + Math.abs(c)) * .8 - Math.abs(d) * .5; if (v > bs) { bs = v; best = [x + Math.sin(a) * c, y, z + Math.cos(a) * c, a, Math.max(RIM[0], h)]; } }
+        const x = mx + Math.sin(j / n * TAU) * r, z = mz + Math.cos(j / n * TAU) * r, y = W.groundAt(x, z, y0 + .4, .7); if (y < -50 || Math.abs(y - y0) > 1 || !W.free(x, z, y, .45) || hit(x, z)) continue;
+        for (const d of [0, .35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4]) { const a = a0 + d, L = [1, -1].map(s => { let l = 0; for (let e = .3; e <= want + .001; e += .2) { const X = x + Math.sin(a) * e * s, Z = z + Math.cos(a) * e * s, h = W.groundAt(X, Z, y + .3, .5); if (h < -50 || Math.abs(h - y) > .22 || !W.free(X, Z, h, .45) || hit(X, Z)) break; l = e; } return l; }), c = (L[0] - L[1]) / 2, h = Math.min(want, (L[0] + L[1]) / 2); if (h < need) continue; const v = h * 3 - (r + Math.abs(c)) * .8 - Math.abs(d) * .5; if (v > bs) { bs = v; best = [x + Math.sin(a) * c, y, z + Math.cos(a) * c, a, Math.max(RIM[0], h)]; } }
       }
     }
     return best && best.map(v => Math.round(v * 1000) / 1000);
