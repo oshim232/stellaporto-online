@@ -53,7 +53,7 @@ export class Escort {
   // p が q を追いはらう。ついていくのも、勝負も、同じ船も解いて、どちらの画面からも相手を消す。追いはらわれたことは q に知らせない
   shoo(p, q) {
     if (!q || q === p || this.apart(p, q)) return; const same = [...this.park.P.values()].filter(v => v.hi && v !== p && v.u === q.u); let tail = 0; // 同じ端末で画面を2つ開いているときは、両方
-    for (const v of same) { if (p.fo && p.fo[0] === v.i) { p.fo = 0; this.report(v); } if (v.fo && v.fo[0] === p.i) { v.fo = 0; tail = 1; } this.park.duel.part(p.i, v.i); this.park.crew.part(p, v); this.save(v); }
+    for (const v of same) { if (p.fo && p.fo[0] === v.i) { p.fo = 0; this.report(v); } if (v.fo && v.fo[0] === p.i) { v.fo = 0; tail = 1; } this.park.duel.part(p.i, v.i); this.park.treat.part(p.i, v.i); this.park.crew.part(p, v); this.save(v); }
     p.no = [q.u, ...p.no].slice(0, FOES); this.save(p); this.count(); this.to(p, { q: 'shoo', i: q.i, u: q.u }); for (const v of same) { this.put(v, { t: 'out', i: p.i, y: 1 }); this.put(p, { t: 'out', i: v.i, y: 1 }); }
     if (tail) this.report(p); this.to(p, { q: 'here', l: this.here(p) }); this.park.crew.tell();
   }

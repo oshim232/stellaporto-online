@@ -56,7 +56,12 @@ void main(){vec3 c=uC*uC*(1.-.22*smoothstep(.62,.72,abs(vS))*smoothstep(.95,.85,
 const M2 = 204; // M2: 骨の表の中で、ゆれた入れ物の行列を置く所
 
 export class Tubs {
-  constructor(W, PE, q) { this.PE = PE; this.q = q; this.p = new Prog('cord', VS, FS); this.sets = new Map(); this.L = []; this.D = [...Array(TUBS)].map((_, k) => W.pm['tubD' + k]); this.heap = W.pm.pheapD; this.corn = W.pm.pcornD; this.pool = new Map(); PE.hang = (p, D, o) => this.hang(p, D, o); }
+  constructor(W, PE, q) { this.PE = PE; this.q = q; this.p = new Prog('cord', VS, FS); this.sets = new Map(); this.L = []; this.D = [...Array(TUBS)].map((_, k) => W.pm['tubD' + k]); this.heap = W.pm.pheapD; this.corn = W.pm.pcornD; this.pool = new Map(); PE.hang = (p, D, o) => this.hang(p, D, o); PE.lend = p => this.lend(p); }
+  // ほかの人（p.src）のケースからつまむとき：そのケースの口が、自分から見てどこにあるかを求める。p.spot: { p 位置（m）, px 見本の px での位置と口, fit 自分の口の位置, w 園の中での位置 }
+  lend(p) {
+    const s = p.src; if (!(p.pose === 'share' || (p.h && p.h.q === 'share')) || p.mat || (!s.tub && !p.spot)) { p.spot = null; return; } const A = fit(s.f, s.tub ? s.tub[0] : p.spot.k), B = fit(p.f, p.tub ? p.tub[0] : 0), c = Math.cos(s.yaw), n = Math.sin(s.yaw), q = A.up, w = [s.x + (q[0] * c + q[2] * n) * s.s, s.y + (q[1] + .01) * s.s, s.z + (q[2] * c - q[0] * n) * s.s];
+    const dx = w[0] - p.x, dz = w[2] - p.z, C = Math.cos(p.yaw), N = Math.sin(p.yaw), l = [(dx * C - dz * N) / p.s, (w[1] - p.y) / p.s, (dx * N + dz * C) / p.s], S = p.f.S; p.spot = { p: l, k: s.tub ? s.tub[0] : p.spot.k, fit: B, w, px: { sx: l[0] / S, sy: l[1] / S, sz: l[2] / S, my: B.my, mz: B.mz } };
+  }
   // ひもと入れ物は首を支点にぶら下がる。体が前へたおれるとおなかから離れ、うしろへは体で止まる。歩くとゆれる
   // o が負のときは、姿勢を決める前に、下げる場所だけを用意する
   hang(p, D, o) {
@@ -72,6 +77,7 @@ export class Tubs {
   prep(r, cam) {
     for (const P of [...this.D, this.heap, this.corn]) P.inst.length = 0; this.L.length = 0; const PE = this.PE, D = PE.D, far = 46 * this.q.det + 8;
     for (const p of PE.list) {
+      if (p.spot && p.src.tub && p.fr === PE.f && p.h && p.h.q === 'share' && p.h.k > .5 && p.d < 26) this.morsel(p, p.spot.fit, D, p.row * ROW * 4, 0, p.mid || 0, TASTE[p.src.tub[1]].c, cam, p.spot.w);
       if (!p.tub || p.fr !== PE.f || !p.fit) continue; const [k, t, n] = p.tub, f = p.fit, B = TUB[k], o = p.row * ROW * 4, e = o + M2, s = f.s, id = p.mid || 0, col = TASTE[t].c; this.at(this.put(this.D[k], id, [1, 1, 1]), D, e, f.C, s, s, s); if (p.d < far) this.L.push(p);
       const on = p.h && p.h.q === 'eat' && p.h.k > .5, n2 = n + (on && (p.hero || p.mate) ? 1 - smooth(.36, .62, (p.t - p.h.at) % LAST.eat) : 0); // 食べた人の中身は、つまんだところで減らす
       if (n2 > .02) { const lv = n2 / FULL, w = 1 - .12 * (1 - lv); this.at(this.put(this.heap, id, col), D, e, [f.C[0], f.C[1] + (B.y - B.low * (1 - lv)) * s, f.C[2]], B.w * s * w, .105 * s, B.d * s * w); }
@@ -79,9 +85,10 @@ export class Tubs {
     }
   }
   // つまんだ1つぶと、口からこぼれるかけら
-  morsel(p, f, D, o, e, id, c, cam) {
+  // from: ほかの人のケースからつまむときの、ケースの口の位置
+  morsel(p, f, D, o, e, id, c, cam, from) {
     const b = bite(p.t - p.h.at), F = p.f, X = (q, x, y, z) => [0, 1, 2].map(r => D[q + r * 4] * x + D[q + r * 4 + 1] * y + D[q + r * 4 + 2] * z + D[q + r * 4 + 3]), R = F.hum ? .024 : .040, short = !F.hum && ARMS[F.id].tip, mouth = p.peek ? cam.p.map((v, i) => v + cam.d[i] * .2 - (i === 1 ? .13 : 0)) : X(o + 24, ...f.mouth);
-    if (b.has) { let q; if (short || p.peek) { const u = clamp((b.T - .5) / .6), g = X(e, f.up[0], f.up[1] + .03, f.up[2]); q = g.map((v, i) => mix(v, mouth[i], u) + (i === 1 ? (short ? 1.5 : .35) * u * (1 - u) : 0)); } else { const [h, x, y, z] = tip(F, free(p)); q = X(o + h * 12, x, y, z); const u = smooth(.86, 1.1, b.T); q = q.map((v, i) => mix(v, mouth[i], u * .8)); } this.dot(id, c, q, R, b.T * 3); }
+    if (b.has) { let q; if (short || p.peek) { const u = clamp((b.T - .5) / .6), g = from || X(e, f.up[0], f.up[1] + .03, f.up[2]); q = g.map((v, i) => mix(v, mouth[i], u) + (i === 1 ? (short ? 1.5 : .35) * u * (1 - u) : 0)); } else { const [h, x, y, z] = tip(F, free(p)); q = X(o + h * 12, x, y, z); const u = smooth(.86, 1.1, b.T); q = q.map((v, i) => mix(v, mouth[i], u * .8)); } this.dot(id, c, q, R, b.T * 3); }
     else if (b.T > 1.12 && b.T < 1.62 && !p.peek) { const t = b.T - 1.12; for (let i = 0; i < 3; i++) { const a = p.yaw + (i - 1) * 1.1 + p.seed * 2, v = .35 + .12 * i; this.dot(id, c, [mouth[0] + Math.sin(a) * (v * t + .02), mouth[1] - .02 + .5 * t - 4.9 * t * t, mouth[2] + Math.cos(a) * (v * t + .02)], R * (.34 - .05 * i), a + t * 9); } }
   }
   cord(p) { const key = p.f.id + p.tub[0]; let s = this.sets.get(key); if (s) return s; const f = p.fit, v = gl.createVertexArray(), b = gl.createBuffer(), e = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, f.V, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, e); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, f.I, gl.STATIC_DRAW); for (const l of [0, 1]) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, l * 16); } gl.bindVertexArray(null); this.sets.set(key, s = { v, n: f.I.length }); return s; }

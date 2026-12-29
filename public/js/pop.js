@@ -69,7 +69,7 @@ export class Pop {
 
   // --- 食べる ---
   eat() {
-    const L = this.a.PLR; if (!this.worn || !this.a.playing || L.ride || this.on.duel.mine) return; if (!this.tub[2]) return this.on.feed('からっぽです。|屋台で|おかわり|できます'); if (this.T > .8) { this.more = 1; return; } this.bite();
+    const L = this.a.PLR; if (!this.worn || !this.a.playing || L.ride || this.on.duel.mine) return; if (!this.tub[2]) return this.on.feed('からっぽです。|屋台で|おかわり|できます'); if (this.on.treat.T > .8 || this.on.treat.go) return; if (this.T > .8) { this.more = 1; return; } this.bite();
   }
   bite() { const L = this.a.PLR, b = L.b, m = L.fp ? null : this.on.close(L.p); this.more = 0; this.tub = [this.tub[0], this.tub[1], this.tub[2] - 1]; this.save(); b.tub = this.worn; b.ges = null; b.hi = 0; this.T = LAST.eat; this.to = m ? Math.atan2(m.x - L.p[0], m.z - L.p[2]) : L.yaw + .34; anew(b, 'eat'); this.a.snd.corn('bite'); this.send(ATE); this.ui(); }
   // 食べているあいだ true。歩きながらでも食べられる。立ち止まっているときは、近くの人かカメラのほうを向く
@@ -78,6 +78,8 @@ export class Pop {
     if (this.T <= 0) { this.more = 0; if (!this.tub[2]) this.on.feed('食べ終わりました。|屋台で|おかわり|できます'); return false; } return true;
   }
   stop() { this.T = 0; this.more = 0; }
+  // 分けた人が、ひとくち食べた。b: サーバーが数えた中身。同時に自分も食べたときなど、数が合わなければ、正しい残りを伝えなおす
+  shared(b) { const t = this.tub; if (!t) return; if (t[0] === b[0] && t[1] === b[1]) this.tub = [t[0], t[1], Math.max(0, t[2] - 1)]; this.save(); this.dress(); if (this.worn && this.worn.join() !== b.join()) this.send(); }
   // 「食べる」のボタン。まわりの輪と数字が残り
   ui() { const t = this.worn, w = $('etw'), b = $('beat'); w.hidden = !t; if (!t) return; b.style.setProperty('--v', t[2] / FULL); b.style.setProperty('--c', css(TASTE[t[1]].c)); b.lastElementChild.textContent = t[2]; $('ett').textContent = t[2] ? '食べる' : 'からっぽ'; b.classList.toggle('out', !t[2]); b.setAttribute('aria-label', t[2] ? `${TASTE[t[1]].n}のポップコーンを食べる（残り${t[2]}回）` : 'ポップコーンはからっぽです'); }
 

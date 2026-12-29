@@ -35,8 +35,10 @@ export class Mates {
   ride(i, r) { const m = this.M.get(i); if (!m) return; this.land(m); m.r = r && RIDES.includes(r[0]) ? r : 0; if (m.p) { m.p.mat = m.p.pm = m.p.du = null; m.p.par = 0; } this.seats(); }
   seats() { if (!this.W || !this.W.busy) return; const B = this.W.busy; B.clear(); const f = (id, s) => { const r = this.W.rides.find(q => q.id === id), k = r && r.key && r.key(s); if (k) B.add(k); }; for (const m of this.M.values()) if (m.r) f(m.r[0], m.r[1]); if (this.me && this.me.r) f(this.me.r[0], this.me.r[1]); }
   // 頭の上の吹き出し。ひとことか、しぐさの印を出す。返り値は見せる長さ（秒）
-  bubble(l, e) { const k = mime(e); l.q.textContent = ''; l.q.className = ''; if (e >= SAY) l.q.textContent = WORDS[e - SAY]; else if (k === 'heart') l.q.className = 'ht'; else { l.q.className = 'ic ' + k; l.q.append(this.icon(k)); } l.q.hidden = false; l.q.style.animation = 'none'; void l.q.offsetWidth; l.q.style.animation = ''; return e >= SAY || k === 'heart' ? TALK : ICON; }
+  // e が文字なら、そのまま出す（おすそわけの「ちょっとちょうだい」など、決まった言葉だけ）
+  bubble(l, e) { const s = typeof e === 'string', k = s ? '' : mime(e); l.q.textContent = ''; l.q.className = ''; if (s) l.q.textContent = e; else if (e >= SAY) l.q.textContent = WORDS[e - SAY]; else if (k === 'heart') l.q.className = 'ht'; else { l.q.className = 'ic ' + k; l.q.append(this.icon(k)); } l.q.hidden = false; l.q.style.animation = 'none'; void l.q.offsetWidth; l.q.style.animation = ''; return s || e >= SAY || k === 'heart' ? TALK : ICON; }
   act(i, e) { const m = this.M.get(i); if (!m || m.away) return null; m.sayT = this.bubble(m.lab, e); const k = mime(e); if (k) { m.act = k; m.actT = LAST[k]; anew(m.p, k); } return m; }
+  say(i, t) { const m = this.M.get(i); if (m && !m.away) m.sayT = this.bubble(m.lab, t); }
   // 自分のひとことも、第三者の視点では頭の上に出す
   own(e) { if (!this.self) this.self = this.tag('me'); this.selfT = this.bubble(this.self, e); }
 

@@ -2,7 +2,7 @@
 // 腕の短い体でも見分けがつくよう、体ごとの動き（跳ねる・かたむく・回る）と、空いている腕の動きを組み合わせる
 import { PI, TAU, clamp, mix, smooth } from './math.js';
 import { danceM, danceU } from './parade-dance.js';
-export const LAST = { wave: 3, cheer: 3.2, clap: 3.2, bow: 2.7, point: 3, photo: 3.4, dance: 6.6, heart: 2.6, eat: 2.4 };
+export const LAST = { wave: 3, cheer: 3.2, clap: 3.2, bow: 2.7, point: 3, photo: 3.4, dance: 6.6, heart: 2.6, eat: 2.4, share: 2.4 };
 // ポップコーンをひとくち食べる進み具合（続けて食べるときは、同じ長さでくり返す）。k 手をのばす度合い、m 入れ物（0）から口（1）へ、dig 中をさぐる、has 1つぶを持っている、chew もぐもぐする
 export const bite = T => { T %= LAST.eat; const on = (a, b) => T > a && T < b; return { T, k: smooth(0, .34, T) * (1 - smooth(1.24, 1.72, T)), m: smooth(.62, .98, T), dig: on(.34, .62) ? Math.sin((T - .34) / .28 * PI) : 0, has: on(.5, 1.12), chew: smooth(1.05, 1.2, T) * (1 - smooth(2.05, 2.35, T)) }; };
 
@@ -56,6 +56,11 @@ export function act(q, T, c, du) {
     const B = du || NONE, b = bite(T), up = B.top || gy, z = B.z || zf, w = Math.sin(T * 13) * b.chew, set = (s, x, y, d, k) => { const A = s > 0 ? M.L : M.R; A[0] = x; A[1] = y; A[2] = d; A[3] = k; }; M.off = 40; M.hide = 1; M.fun = .4 * b.chew; M.sq = 1 + .028 * w - .05 * bump(T % LAST.eat, 1.12, .07); M.hr = .035 * Math.sin(T * 6.5) * b.chew; M.ha = -.07 * bump(T % LAST.eat, 1.08, .16) + .05 * b.dig;
     if (c.tip) { const f2 = bump(T % LAST.eat, .52, .12); both(s => hand(c, s, hw + 8, gy - 20 + 62 * f2, zf)); M.ha = -.24 * bump(T % LAST.eat, .92, .24) + .1 * f2; M.y = .05 * bump(T % LAST.eat, 1.12, .1); }
     else { set(f, mix((B.x || 0) + f * 7, (c.cx || 0) + f * 13, b.m), mix(up + 7 - 9 * b.dig, (B.my || cy) - 6, b.m), mix(z + 2, (B.mz || zf) + 7, b.m), b.k); if (c.solo) { M.arm = .95; M.off = 90; } else if (!c.hold) set(-f, (B.x || 0) - f * (B.r || 28), up - (B.h || 40) * .5, z + 4, .9); }
+  }
+  else if (q === 'share') { // ほかの人のケースからつまんで食べる。B: 相手のケースの口（sx sy sz）と、自分の口の位置（px）。相手のほうへ体をかたむけて手をのばす
+    const B = du || NONE, b = bite(T), u = T % LAST.eat, k = b.k * (1 - b.m), w = Math.sin(T * 13) * b.chew; M.off = 90; M.arm = 1.55; M.hide = 1; M.fun = .5 * b.chew; M.a = (c.one ? .2 : .13) * k; M.ta = c.one ? 0 : .1 * k; M.dz = .05 * k; M.sq = 1 + .028 * w - .05 * bump(u, 1.12, .07); M.hr = .035 * Math.sin(T * 6.5) * b.chew; M.ha = -.07 * bump(u, 1.08, .16) + .06 * b.dig;
+    if (c.tip) { const f2 = bump(u, .52, .12); both(s => hand(c, s, hw * .6, gy - 10 + 50 * f2, zf + 40)); M.ha = -.24 * bump(u, .92, .24) + .1 * f2; M.y = .05 * bump(u, 1.12, .1); }
+    else { const A = f > 0 ? M.L : M.R; A[0] = mix(B.sx || 0, (c.cx || 0) + f * 13, b.m); A[1] = mix((B.sy || gy) + 8 - 9 * b.dig, (B.my || cy) - 6, b.m); A[2] = mix(B.sz || zf + 80, (B.mz || zf) + 7, b.m); A[3] = b.k; }
   }
   else if (DUEL.has(q)) face2(q, T, c, du || NIL);
   return M;

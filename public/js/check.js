@@ -8,7 +8,7 @@ class One { // 1人分の接続
   constructor(park, k, n, sid = code()) { this.park = park; this.k = k; this.n = n; this.sid = sid; this.box = []; this.ask = []; this.shut = 0; }
   open() {
     const u = new URL(`/ws/${this.park}?v=${VER}&s=${this.sid}`, location.href); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; const t = performance.now(), w = this.w = new WebSocket(u); w.binaryType = 'arraybuffer';
-    w.onopen = () => { this.ms = Math.round(performance.now() - t); this.send({ t: 'hi', k: this.k, n: this.n }); };
+    w.onopen = () => { this.ms = Math.round(performance.now() - t); this.send({ t: 'hi', k: this.k, n: this.n, sh: 1 }); };
     w.onmessage = e => { let o; if (typeof e.data === 'string') { try { o = JSON.parse(e.data); } catch (_) { return; } } else { const v = new DataView(e.data); if (v.getUint8(0) !== BATCH) return; o = { t: 'at', l: [] }; for (let i = 1; i + SIZE <= v.byteLength; i += SIZE) o.l.push(unpack(v, i)); } this.box.push(o); this.look(); };
     w.onclose = e => { this.shut = e.code; this.look(); }; return this;
   }
@@ -29,6 +29,7 @@ let A, B, a, b, line = false; const STEPS = [
   ['歩いた位置が、もう1人に届く', async () => { const t = performance.now(); B.move(12.34, 45.6); const o = await A.wait(o => o.t === 'at' && o.l.some(m => m.id === b.i)), m = o.l.find(m => m.id === b.i); must(Math.abs(m.x - 12.34) < .02 && Math.abs(m.z - 45.6) < .02, '位置がずれています'); return `${Math.round(performance.now() - t)}ミリ秒`; }],
   ['しぐさとひとことが届く', async () => { A.send({ t: 'do', e: 0 }); B.send({ t: 'do', e: SAY }); await B.wait(o => o.t === 'do' && o.i === a.i && o.e === 0); await A.wait(o => o.t === 'do' && o.i === b.i && o.e === SAY); }],
   ['買ったポップコーンが、もう1人にも見える', async () => { A.send({ t: 'pop', b: [2, 4, 15], e: GOT }); const o = await B.wait(o => o.t === 'pop' && o.i === a.i); must(o.b.join() === '2,4,15' && o.e === GOT, '中身が違います'); A.send({ t: 'pop', b: [2, 4, 14], e: ATE }); await B.wait(o => o.t === 'pop' && o.i === a.i && o.e === ATE && o.b[2] === 14); }],
+  ['ポップコーンを分けてもらえる', async () => { const sh = q => o => o.t === 'sh' && o.q === q; A.move(11, 45.6); await B.wait(o => o.t === 'at' && o.l.some(m => m.id === a.i)); B.send({ t: 'sh', q: 'ask', i: a.i }); await A.wait(sh('ask')); A.send({ t: 'sh', q: 'ans', i: b.i, y: 1 }); await B.wait(sh('ok')); B.send({ t: 'sh', q: 'bite' }); const o = await A.wait(sh('ate')); must(o.i === b.i && o.w === a.i && o.b[2] === 13, '残りが違います'); A.send({ t: 'pop', b: [2, 4, 14], e: 0 }); }],
   ['ミニゲームの結果が、2人ともそろう', async () => {
     const gm = q => o => o.t === 'gm' && o.q === q; A.move(11, 45.6); await B.wait(o => o.t === 'at' && o.l.some(m => m.id === a.i)); A.send({ t: 'gm', q: 'ask', i: b.i, g: 'rps' }); await B.wait(gm('ask')); B.send({ t: 'gm', q: 'ans', i: a.i, y: 1, s: [11.7, 0, 45.6, 1.57, 2] }); const r = await A.wait(gm('rd')); await B.wait(gm('rd')); A.send({ t: 'gm', q: 'pick', n: r.n, v: 0 }); B.send({ t: 'gm', q: 'pick', n: r.n, v: 1 });
     const p = await A.wait(gm('pon')), q = await B.wait(gm('pon')); must(p.w === 0 && q.w === 0 && p.v.join() === q.v.join(), '勝ち負けがそろいません'); A.send({ t: 'gm', q: 'bye' }); await B.wait(gm('over'));
