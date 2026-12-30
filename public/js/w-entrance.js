@@ -17,13 +17,13 @@ function medallion(g, x, z, R) {
 }
 export function buildStation(W) {
   const g = W.g, G = W.ground, S0 = W.signs, R = rng(21);
-  S0.board('st_name', 'ステラポルト・ゲートウェイ', 900, 130, { sub: 'STELLAPORTO  GATEWAY', bg: '#f4f1ea', fg: '#123f47', edge: 0, wt: 800 }); S0.board('st_big', 'ステラポルト・ゲートウェイ駅', 1100, 120, { bg: '#0f3d45', fg: '#f3ead2', edge: 0 });
+  S0.board('st_name', 'ステラポルト駅', 900, 130, { sub: 'STELLAPORTO  STATION', ls: 14, bg: '#f4f1ea', fg: '#123f47', edge: 0, wt: 800 }); S0.board('st_big', 'ステラポルト駅', 1100, 120, { ls: 26, bg: '#0f3d45', fg: '#f3ead2', edge: 0 });
   S0.board('st_exit', '出口  園内方面', 420, 80, { sub: 'EXIT  /  TO THE PARK', bg: '#f2c94c', fg: '#1c2426', edge: 0, font: F.gothic, sfont: F.gothic }); S0.board('st_line', '星舟ライン  のりば', 460, 80, { sub: 'HOSHIFUNE LINE  /  PLATFORM 1', bg: '#17555c', fg: '#ffffff', edge: 0, font: F.gothic, sfont: F.gothic });
   for (const [k, t, s] of [['sh_st1', 'みやげ処 ポルト', 'PORTO GIFTS'], ['sh_st2', '観光案内所', 'INFORMATION'], ['sh_st3', '焼きたて 月の舟', 'BAKERY'], ['sh_st4', '旅の本屋', 'BOOKS & MAPS']]) S0.board(k, t, 560, 90, { sub: s, bg: '#21494c', fg: '#f0e2bd' });
   // 地面
   G.rect('paver', -46, 128, 46, 262); G.rect('paver', -30, 124, 30, 132);
   for (let z = 176; z < 216; z += 8) G.rect('dark', -10, z, 10, z + .55); for (const x of [-10, 9.5]) G.rect('dark', x, 174, x + .55, 216); G.rect('light', -1.6, 174, 1.6, 216); W.use('medals', 70); for (let z = 180; z < 214; z += 8) medallion(g, 0, z, 1.45);
-  W.zones.push({ n: 'ステラポルト・ゲートウェイ駅', s: '星舟ライン', x: 0, z: 238, r: 36, id: 'station' }, { n: '駅前プロムナード', s: 'Promenade', x: 0, z: 195, r: 30, id: 'promenade' });
+  W.zones.push({ n: 'ステラポルト駅', s: '星舟ライン', x: 0, z: 238, r: 36, id: 'station' }, { n: '駅前プロムナード', s: 'Promenade', x: 0, z: 195, r: 30, id: 'promenade' });
   // --- プラットホーム ---
   W.use('st-plat', 110); const zN = 234.5, zS = 246.6, X = 42, cw = [.93, .93, .92]; g.set('skytile', [1, .99, .96]); g.box(-X, PLAT - .06, zN, X, PLAT, zS, { skip: 'y' }); g.set('concrete', [1, 1, 1]); g.box(-X, PLAT - .75, zN, X, PLAT - .06, zS, { skip: 'Y' }); g.set('paint', [.93, .75, .2]); g.box(-X, PLAT, 245.45, X, PLAT + .008, 245.75, { skip: 'yxXzZ' }); W.detail(() => { for (let x = -X + .15; x < X; x += .3) for (const z of [245.52, 245.68]) g.at(x, PLAT + .006, z, 0, () => g.lathe([[.035, 0], [.022, .007], [0, .008]], 6)); });
   W.floor(-X, zN, X, zS, PLAT); W.solid(-X, zS - .25, X, zS + 6, PLAT - 1, PLAT + 6); W.solid(-X - .4, zN, -X, zS, PLAT - 1, PLAT + 4); W.solid(X, zN, X + .4, zS, PLAT - 1, PLAT + 4);

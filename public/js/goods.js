@@ -39,7 +39,7 @@ export function dress(F, k, P) {
 
 // ============ お店 ============ 名前、エリア、売っている物、レジの前（買い物を始める所。w-*.js が建てるときに at を入れる）
 export const SHOPS = {
-  gate: { n: 'みやげ処 ポルト', a: 'ゲートウェイ駅', L: G('head:otter,star,sailor', 'top:tee', 'hand:flag,bStar', 'pal:m01,m02,m04') },
+  gate: { n: 'みやげ処 ポルト', a: 'ステラポルト駅', L: G('head:otter,star,sailor', 'top:tee', 'hand:flag,bStar', 'pal:m01,m02,m04') },
   star: { n: '星屑商会', a: 'グランド・ガレリア', L: G('head:otter,fox,rabbit,bear,star', 'neck:scarf', 'top:tee,hood', 'hand:flag', 'pal:m01,m02,m03,m04') },
   toy: { n: 'おもちゃの軌道', a: 'グランド・ガレリア', L: G('hand:bStar,bWhale,bHeart,pin', 'pal:*') },
   photo: { n: '写真館 アケルナル', a: 'グランド・ガレリア', L: G('frame:*', 'face:round') },
