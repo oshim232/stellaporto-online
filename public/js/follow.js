@@ -3,6 +3,7 @@
 // 追いはらう：サーバーが2人を引き離し、おたがいの様子が、どちらの画面にも届かなくなる（server/follow.js）。まちがえたときは、すぐにも、あとからでも、もどせる
 import { FOES, nameCut, okDev, okMark } from './share.js';
 import { face } from './roster.js';
+import { scan } from './hira.js';
 import { rel, turn } from './crowd.js';
 import { clamp, mix, PI } from './math.js';
 const GAP = 1.5, LINE = 1.3, SIDE = 1.15, // 相手とのあいだ、何人かでついていくときの列の間隔、横へずれる幅（m）。真うしろだと、相手は自分の体に隠れ、相手のカメラもふさいでしまうので、道の幅があれば、ななめうしろを歩く（1人目は右、2人目は左）
@@ -19,7 +20,7 @@ export class Follow {
   // on: いっしょに歩くしくみの本体（online.js）
   constructor(on) {
     this.on = on; const m = on.a.mem, L = m.get('foes'); let d = m.get('dv'); if (!okDev(d)) m.set('dv', d = [...crypto.getRandomValues(new Uint8Array(16))].map(v => 'abcdefghijklmnopqrstuvwxyz0123456789'[v % 36]).join('')); this.dv = d; // 端末の番号。追いはらった相手を見分けるためだけに使う
-    this.foes = (Array.isArray(L) ? L : []).filter(q => q && okMark(q.u) && typeof q.n === 'string').slice(0, FOES); // 追いはらった人 { u 印, k 姿, n 名前, t いつ, z どこで }
+    this.foes = (Array.isArray(L) ? L : []).filter(q => q && okMark(q.u) && typeof q.n === 'string').slice(0, FOES); scan(this.foes); // 追いはらった人 { u 印, k 姿, n 名前, t いつ, z どこで }
     this.by = []; this.here = []; this.told = new Map(); this.met = new Set(); this.Q = []; this.c = null; this.last = null; this.clear();
   }
   get a() { return this.on.a; }

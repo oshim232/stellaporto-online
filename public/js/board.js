@@ -74,7 +74,7 @@ export class Board {
     if (!gl) return; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.t.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.cv); mipmap(this.t);
   }
   // 見出しと、行の頭の番号。中身のない行は、点線だけにする
-  top(v, c, t) { const d = new Date(v.day * 864e5), md = `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; this.txt(t, 4, 12, '#ffb020', 17); this.txt(`${v.park}　${md}`, LW - 4, 12.5, '#ff8a5a', 13, 'right', 176); c.fillStyle = '#7a4a10'; c.fillRect(2, 22, LW - 4, 1); }
+  top(v, c, t) { const d = new Date(v.day * 864e5), md = `${d.getUTCMonth() + 1}/${d.getUTCDate()}`; const w = this.txt(`${v.park}　${md}`, LW - 4, 12.5, '#ff8a5a', 13, 'right', 176); this.txt(t, 4, 12, '#ffb020', 17, 'left', LW - 16 - w); c.fillStyle = '#7a4a10'; c.fillRect(2, 22, LW - 4, 1); }
   rank(i, q, c) { const y = ROW + i * STEP, m = y + STEP / 2; c.fillStyle = q ? RANKC[i] : '#33414a'; c.beginPath(); c.roundRect ? c.roundRect(3, y + 1, 16, 16, 3) : c.rect(3, y + 1, 16, 16); c.fill(); this.txt(i + 1, 11, m + .5, '#000', 14, 'center'); if (!q) { c.fillStyle = '#33414a'; for (let x = 28; x < 230; x += 9) c.fillRect(x, m, 5, 1); c.fillRect(300, m, 32, 1); } return m; }
   // 点数を右に書き、使った幅を返す
   pts(p, m, c) { const w = this.txt('点', LW - 3, m + 1, '#5fd98a', 12, 'right'); this.txt(num(p), LW - 5 - w, m + .5, '#8bffae', 16, 'right'); c.font = `700 16px ${GO}`; return c.measureText(num(p)).width + w + 5; }

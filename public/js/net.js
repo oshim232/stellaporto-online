@@ -1,4 +1,5 @@
 // 園のサーバーとの接続。つなぎ直し、時計合わせ、自分の位置の送り出し
+import { scan } from './hira.js';
 import { VER, MOVE, BATCH, SIZE, F_JUMP, F_RUN, pack, unpack, clock, LOOP } from './share.js';
 const GAP = 200, LONE = 6000; // 位置を送る間隔（ミリ秒）。ほかにだれもいないときは、ごくたまにしか送らない
 const sid = () => { const k = 'stella.sid', mk = () => [...crypto.getRandomValues(new Uint8Array(10))].map(v => (v % 36).toString(36)).join(''); try { let v = sessionStorage.getItem(k); if (!v) sessionStorage.setItem(k, v = mk()); return v; } catch (_) { return mk(); } };
@@ -31,7 +32,7 @@ export class Net {
   sync(n) { this.send({ t: 'ck', c: performance.now() }); clearTimeout(this.T.ck); this.T.ck = setTimeout(() => { if (n < 5) this.rtt = n ? this.rtt : 1e9; else this.rtt *= 1.5; this.sync(n + 1); }, n < 4 ? 350 : 60e3); }
   read(d) {
     if (d instanceof ArrayBuffer) { const v = new DataView(d); if (v.byteLength < 1 + SIZE || v.getUint8(0) !== BATCH) return; const L = [], now = this.now(); for (let o = 1; o + SIZE <= v.byteLength; o += SIZE) { const m = unpack(v, o); if (m.id === this.i) continue; m.at = stamp(m.t, now); L.push(m); } if (L.length) this.on.batch(L); return; }
-    if (d === 'pong') { clearTimeout(this.T.pong); return; } let o; try { o = JSON.parse(d); } catch (_) { return; }
+    if (d === 'pong') { clearTimeout(this.T.pong); return; } let o; try { o = JSON.parse(d); scan(o); } catch (_) { return; }
     if (o.t === 'ck') { const r = performance.now(), rtt = r - o.c; if (rtt <= this.rtt) { this.rtt = rtt; this.off = o.s + rtt / 2 - r; } return; }
     if (o.t === 'hi') { if (this.off === null) this.off = o.s - performance.now(); this.i = o.i; this.g = o.g; this.want = o.g; this.tries = 0; this.why = ''; this.n = o.l.length; this.last = null; this.jump = true; clearTimeout(this.T.open); this.sync(0); this.beat(); this.set('on'); this.on.hello(o); return; }
     if (o.t === 'in') { this.n++; this.lt = 0; this.last = null; } else if (o.t === 'out') this.n--; this.on.msg(o); // 新しく来た人に、すぐ自分の居場所を知らせる
