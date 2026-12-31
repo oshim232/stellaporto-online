@@ -18,6 +18,7 @@ import { buildCanal, mapLine } from './w-canal.js';
 import { FENCE, fenceD } from './w-fence.js';
 import { popStands } from './pop-stand.js';
 import { buildRoost } from './w-roost.js';
+import { RUNS, BELL } from './w-maze.js';
 import { buildParade } from './w-parade.js';
 import { shopProtos, buildShops } from './w-shops.js';
 import { gulls } from './fx.js';
@@ -97,6 +98,7 @@ function relief(x, X, Y, k) {
 function mapFeatures(W, x, X, Y, k) {
   const ring = (cx, cz, r, f, st, lw = 1) => { x.beginPath(); x.arc(X(cx), Y(cz), r * k, 0, TAU); if (f) { x.fillStyle = f; x.fill(); } if (st) { x.strokeStyle = st; x.lineWidth = lw; x.stroke(); } }; const fan = (cx, cz, r, n, a, b, off = 0) => { ring(cx + .8, cz + 1, r, 'rgba(60,40,30,.28)'); for (let i = 0; i < n; i++) { x.fillStyle = i & 1 ? a : b; x.beginPath(); x.moveTo(X(cx), Y(cz)); x.arc(X(cx), Y(cz), r * k, i / n * TAU + off, (i + 1.04) / n * TAU + off); x.fill(); } ring(cx, cz, r, null, 'rgba(60,40,30,.45)'); }; const seg = (a, b, st, lw) => { x.strokeStyle = st; x.lineWidth = lw; x.beginPath(); x.moveTo(X(a[0]), Y(a[1])); x.lineTo(X(b[0]), Y(b[1])); x.stroke(); };
   ring(.8, -76, 12.6, 'rgba(40,50,50,.3)'); fan(0, -77, 11.8, 24, '#3f8f94', '#5aa9ac'); ring(0, -77, 3, '#d9b25a', 'rgba(60,40,20,.5)'); { x.fillStyle = '#5f9a9c'; x.fillRect(X(-9), Y(-64), 18 * k, 7 * k); x.strokeStyle = 'rgba(40,60,60,.45)'; x.lineWidth = 1; x.strokeRect(X(-9), Y(-64), 18 * k, 7 * k); seg([0, -64], [0, -57], '#d9b25a', 1.6); }
+  x.lineCap = 'round'; for (const [st, lw] of [['rgba(40,60,36,.45)', 3.4], ['#6a9a55', 2.2]]) { x.strokeStyle = st; x.lineWidth = lw; for (const [a, b, c, d] of RUNS) { x.beginPath(); x.moveTo(X(a), Y(b)); x.lineTo(X(c), Y(d)); x.stroke(); } } x.lineCap = 'butt'; ring(BELL[0], BELL[1], 2.2, '#f4a3bd', '#fff', 1.4); // 花の迷路
   if (W.course) { const c = W.course; for (const [st, lw] of [['rgba(40,24,16,.55)', 5], ['#a2603a', 2.6]]) { x.strokeStyle = st; x.lineWidth = lw; x.beginPath(); let on = false; for (let d = 0; d <= c.L; d += 2) { const p = c.fr(d).p, t = c.inTun(d, -1.5); if (t && Math.floor(d / 4) % 2) { on = false; continue; } x[on ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[2])); on = true; } x.stroke(); } } // 坑道の中は点線
   fan(122, 4, 13, 24, '#c0453f', '#f4ead6'); ring(122, 4, 1.4, '#d9a441'); fan(84, 22, 8.6, 20, '#2f7f82', '#f3e6cc'); ring(84, 22, 1.6, '#d9a441'); fan(104, 84, 7.4, 16, '#d88a3a', '#f6ecd8'); ring(104, 84, 1.2, '#8c3a34'); fan(124, -102, 19.4, 24, '#c3d3d6', '#dfe9ea'); ring(124, -102, 4, '#eef4f4', 'rgba(60,90,96,.4)');
   for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + .2, p = [90 + Math.sin(a) * 6.6, -70 + Math.cos(a) * 6.6]; seg([90, -70], p, '#8fa9ad', 2); ring(p[0], p[1], 1.2, '#f2f6f6', 'rgba(60,90,96,.6)'); } ring(90, -70, 2, '#f2f6f6', 'rgba(60,90,96,.6)');
