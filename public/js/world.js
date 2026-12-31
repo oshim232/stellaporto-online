@@ -5,6 +5,7 @@ import { M, arc } from './mesh.js';
 import { tex, gl, mipmap } from './gl.js';
 import { MID, NM } from './materials.js';
 import { Signs } from './signs.js';
+import { backs } from './yatai-stand.js';
 import { defineTrees, leafTexture } from './plants.js';
 import { defineProps } from './props.js';
 import { TAU, PI, rng, clamp, noise3, fbm3, mix } from './math.js';
@@ -53,13 +54,13 @@ export class Ground {
 }
 
 export async function buildWorld(q, tick) {
-  const W = new Scene(q), g = W.g; W.ground = new Ground(q.gmap || 1536); W.signs = new Signs(2048, 3360, q.sgn || 1); W.dyn = []; W.zones = []; W.rides = []; W.q = q; W.fount = []; W.jets = []; W.seats = []; W.sh = { mono: 0, coaster: 0, ferris: 0 };
+  const W = new Scene(q), g = W.g; W.ground = new Ground(q.gmap || 1536); W.signs = new Signs(2048, 4352, q.sgn || 1); W.dyn = []; W.zones = []; W.rides = []; W.q = q; W.fount = []; W.jets = []; W.seats = []; W.sh = { mono: 0, coaster: 0, ferris: 0 };
   defineTrees(W); defineProps(W); shopProtos(W); canalProtos(W); await tick(.1);
   const steps = [buildStation, buildGate, buildGalleria, buildHub, buildCastle, buildOrb, buildLands, buildFlume, buildShops, buildOuter, buildCanal, buildVillStation, popStands, buildRoost, buildParade]; for (let i = 0; i < steps.length; i++) { g.m.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); g.st.length = 0; g.uvs = 1; g.ao = 1; const r = steps[i](W); if (r && r.then) await r; if (g.st.length) console.warn('matrix stack', steps[i].name, g.st.length); await tick(.15 + .6 * (i + 1) / steps.length); }
   // 平らな地面（舗装はシェーダーが塗り分ける）
   W.use('ground'); W.layer('ground'); g.set('paver', [1, 1, 1]); const n = 12; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x0 = AREA.x0 + AREA.w * i / n, x1 = AREA.x0 + AREA.w * (i + 1) / n, z0 = AREA.z0 + AREA.d * j / n, z1 = AREA.z0 + AREA.d * (j + 1) / n; g.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0]); }
   friendWalls(W); gulls(W); await tick(.78); const [a, b] = W.ground.textures(); W.fenceD = fenceD; W.pruned = W.prune((x, z) => W.ground.at(x, z)); await tick(.82); const sc = W.finish(); await tick(.84); W.mapCv = drawMap(W); await tick(.87); sc.gA = a; sc.gB = b; sc.gM = [AREA.x0, AREA.z0, 1 / AREA.w, 1 / AREA.d]; sc.gId = new Float32Array([MID.grass, MID.setts, MID.marble, MID.herring, MID.aggregate, MID.skytile, MID.paver, MID.lime]);
-  await W.signs.fonts(); sc.signTex = W.signs.draw(); W.signs = null; await tick(.92); sc.leafTex = leafTexture(q.leaf || 512); await tick(.98);
+  await Promise.all([W.signs.fonts(), backs()]); sc.signTex = W.signs.draw(); W.signs = null; await tick(.92); sc.leafTex = leafTexture(q.leaf || 512); await tick(.98);
   sc.volO = [AREA.x0, -1, AREA.z0]; sc.volSz = [AREA.w, 45, AREA.d]; sc.center = [0, 0, 18]; if (!sc.probes.length) sc.probes = [[0, 2.4, 20]]; const mw = sc.matw = []; const set = (k, d, n) => mw[MID[k]] = [d, n]; set('marble', .1, 1); set('paint', .12, 1); set('brass', .1, 1); set('panel', .35, .8); set('window', 0, 1); set('canvas', .3, 1); set('skytile', .4, 1); set('damask', .1, 1); set('carpet', .15, 1); set('timber', .3, 1.1); set('rock', .7, 1.3); set('hedge', .5, 1.2); set('ashlar', .55, 1.15); set('iron', .3, 1);
   W.sc = sc; return W;
 }

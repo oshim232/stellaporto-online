@@ -14,7 +14,7 @@ export class Make {
   bone(a, b = 0, w = 0) { this.b = a; this.b2 = b; this.w = w; return this; }
   push(...M) { this.st.push(this.m); if (M.length) this.m = chain(this.m, ...M); return this; }
   pop() { this.m = this.st.pop(); return this; }
-  at(M, f) { this.push(...M); f(this); return this.pop(); }
+  at(M, f) { this.push(...(M.length === 16 ? [M] : M)); f(this); return this.pop(); } // M: 行列1つか、行列の並び
   // 頂点を1つ積む。n: 向き、ao: 陰り（0〜15）、w: 骨の重み
   v(p, n, ao = this.ao, w = this.w) {
     const m = this.m, [x, y, z] = p, [a, b, c] = n; let k = this.nk; if (this.nm !== m) { this.nm = m; k = this.nk = [m[5] * m[10] - m[6] * m[9], m[6] * m[8] - m[4] * m[10], m[4] * m[9] - m[5] * m[8], m[2] * m[9] - m[1] * m[10], m[0] * m[10] - m[2] * m[8], m[1] * m[8] - m[0] * m[9], m[1] * m[6] - m[2] * m[5], m[2] * m[4] - m[0] * m[6], m[0] * m[5] - m[1] * m[4]]; if (m[0] * k[0] + m[1] * k[1] + m[2] * k[2] < 0) this.nk = k = k.map(v => -v); } // 縦横の比が違う拡大でも、向きが正しくなるように回す
