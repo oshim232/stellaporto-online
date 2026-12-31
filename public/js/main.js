@@ -27,6 +27,7 @@ import { Photo } from './photo.js';
 import { STANDS, TASTE, front } from './pop-stand.js';
 import { Maze } from './maze.js';
 import { Bobo } from './bobo.js';
+import { Splash } from './flume.js';
 import { EA } from './w-dome.js';
 import { Online } from './online.js';
 import { Player } from './player.js';
@@ -106,6 +107,7 @@ async function boot(my) {
   W.rides.push(WG = new Wing({ R, W, PE, PLR, snd, q, touch, calm, mem, vw, vh, wy: WY, opt, coat: () => ON.seatNo(), black: f => black(f), leave: () => { if (PLR.ride === WG && !leaving && !busy) leave(); }, dusk() { WG.h0 = hour; tw = null; hour = 18.45; R.setLight(WG.sunset(lighting(hour, { cover: -9, haze: 1, wet: 0 })), false); }, dawn() { hour = WG.h0; R.setLight(light(hour), false); clockUI(); }, earn: (n, told) => ON.pop.earn(n, '', told ? '' : 1), onScore: o => ON.wing(o) }));
   PD = new Parade({ R, W, PE, PLR, CR, snd, q, calm, mem, pop: ON.pop, hour: () => hour, who: () => opt.who, mates: () => ON.mates.M.values(), area: AREA, playing: () => state === 'play' && !(PLR.ride === WG && !WG.free) /* 竜の冒険のあいだは、パレードの曲も知らせも出さない */, leaving: () => leaving || busy, tip: (t, ms) => tip(t, ms), show: (a, b) => show(a, b), feed: (t, k) => ON.feed(t, k), ask: c => ON.fol.ask(c), travel: (...a) => travel(...a), leave: () => { if (PLR.ride === PD.ride && !leaving && !busy) leave(); } });
   MZ = new Maze({ W, PLR, ON, snd, mem, tip: (t, ms) => tip(t, ms), show: (a, b) => show(a, b), travel: (...a) => travel(...a), playing: () => state === 'play' && !leaving && !busy && !ON.duel.mine });
+  R.hooks.push(new Splash({ W, q, snd, busy: () => state !== 'play' }));
   BB = new Bobo({ W, PLR, ON, snd, tip: (t, ms) => tip(t, ms), show: (a, b) => show(a, b), cam: () => PLR.eye || [0, 2, 0] });
   await P(.82, wx().cover < 0 ? '空を塗っています' : '空に雲を浮かべています'); W.clock = hour; const L = light(hour); R.L = L; R.wet = wx().wet; R.sky.set(L.sky); R.sky.startClouds(0, false); while (!R.sky.step(1)) await P(.82 + .07 * R.sky.job.i / (q.tiles * q.tiles)); R.sky.cur = 1 - R.sky.cur; R.sky.blend = 0;
   await P(.89, '日ざしを当てています'); let n = 0; await R.firstLight(L, () => P(Math.min(.95, .89 + .001 * ++n)));
@@ -250,7 +252,7 @@ const SPOT = [['駅', -1.6, 0, 243.6, 0, 0, 238], ['入園ゲート', 0, 0, 186,
 const mapReset = () => { const mi = $('mi'); mfr = []; delete mi.dataset.ok; for (const e of [...mi.children]) if (e.id !== 'me') e.remove(); };
 let mmode = 'p', mfr = [];
 // 乗り物の名札: [名前, 地図での位置 x, z, 着いたときの向き]
-const RN = { dive: ['星すくい潜水艇', -160, 82, 1.2], ship: ['海賊船', -62, -17, 0], cups: ['回転カップ', 74, -166, 0], octo: ['大ダコ', 137, 89, -2.36], drop: ['落下塔', 112, -147, -.94], ferris: ['観覧車', 146, 48, -PI / 2], coaster: ['コースター', -112, -135, 1.2], crsl: ['回転木馬', 84, 22, 0], swings: ['空中ブランコ', 104, 84, -PI / 2], spin: ['流星艇', 90, -70, 0], crew: ['星船オーロラ号', 124, -108, EA], wing: ['星竜エルタニン', -40, -30, 1.1], maze: ['花の迷路', -6.6, -188, 0], bobo: ['ぷかぷかボート', -118, 16, PI / 2] };
+const RN = { dive: ['星すくい潜水艇', -160, 82, 1.2], ship: ['海賊船', -62, -17, 0], cups: ['回転カップ', 74, -166, 0], octo: ['大ダコ', 137, 89, -2.36], drop: ['落下塔', 112, -147, -.94], ferris: ['観覧車', 146, 48, -PI / 2], coaster: ['コースター', -112, -135, 1.2], crsl: ['回転木馬', 84, 22, 0], swings: ['空中ブランコ', 104, 84, -PI / 2], spin: ['流星艇', 90, -70, 0], crew: ['星船オーロラ号', 124, -108, EA], wing: ['星竜エルタニン', -40, -30, 1.1], maze: ['花の迷路', -6.6, -188, 0], bobo: ['ぷかぷかボート', -118, 16, PI / 2], flume: ['丸太くだり', -74, -170, 0] };
 function mapUI() {
   const mi = $('mi'); if (!mi.dataset.ok) { mi.dataset.ok = 1; mi.prepend(W.mapCv); } for (const e of mfr) e.remove(); card(null);
   mfr = mmode === 's' ? shopTags(mi) : mmode === 'f' ? tags(mi, AREA, STANDS.map(s => [TASTE[s.f].n, s.x, s.z, 'food', () => { const [x, z] = front(s, 2.1); travel(x, 0, z, s.ry); }])) : mmode === 'm' ? [] : mmode === 'c' ? spots(mi, AREA, opt.who, card) : tags(mi, AREA, mmode === 'p' ? SPOT.map(([n, x, y, z, yaw, mx, mz]) => [n, mx, mz, '', () => travel(x, y, z, yaw)]) : [...W.rides.filter(r => RN[r.id]).map(r => { const k = RN[r.id]; return [k[0], k[1], k[2], 'ride', () => travel(r.x, r.y, r.z, k[3])]; }), ['パレード', ...PD.guide.pin, 'ride', () => PD.guide.go()]]);
