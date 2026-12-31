@@ -2,7 +2,7 @@
 // だれも動いていないあいだは眠る（WebSocket Hibernation）ので、立ち止まっている時間は無料枠を使わない。
 // 眠るとメモリーの中身は消える。必要なことは、接続ごとの控え（attachment）と storage に残しておく
 import { DurableObject } from 'cloudflare:workers';
-import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, ATE, GOT, okAct, okKind, okTub, okWear, nameFix, unpack, inBox, clock } from '../public/js/share.js';
+import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, ATE, GOT, okAct, okFest, okKind, okTub, okWear, nameFix, unpack, inBox, clock } from '../public/js/share.js';
 import { MAXPT } from '../public/js/wing-rules.js';
 import { car, choose, okSeat, slot } from '../public/js/parade-rules.js';
 import { Referee } from './duel.js';
@@ -60,6 +60,7 @@ export class Park extends DurableObject {
     else if (o.t === 'do') { if (okAct(o.e)) this.tell({ t: 'do', i: p.i, e: o.e }, ws, p); }
     else if (o.t === 'pop') this.snack(ws, p, o);
     else if (o.t === 'wear') this.dress(ws, p, o);
+    else if (o.t === 'yt') { if (okFest(o)) this.tell({ t: 'yt', i: p.i, ...(o.g ? { g: o.g } : { k: o.k }) }, ws, p); } // 屋台ゲームの景品を使った・当てた
     else if (o.t === 'ride') this.ride(ws, p, o);
     else if (o.t === 'bo') this.stars(ws, p, o);
     else if (o.t === 'sky') this.weather(p, o);

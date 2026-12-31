@@ -54,12 +54,13 @@ export class Online {
     else if (o.t === 'bo') { if (o.i !== me && this.heard) this.heard(o); } // ぷかぷかボートの星の数
     else if (o.t === 'pop') this.pop.seen(o);
     else if (o.t === 'wear') this.shop.seen(o);
+    else if (o.t === 'yt') this.fest.seen(o);
     else if (o.t === 'do') { const m = M.act(o.i, o.e); if (m && m.on) { const p = this.a.PLR.eye || this.a.PLR.p, d = Math.hypot(m.x - p[0], m.z - p[2]); if (d < 40) { this.a.snd.pip(o.e >= SAY ? 980 : 1240, 0, .14, .06 * (1 - d / 48), 'triangle', 1.2); this.a.snd.act(mime(o.e), 1 - d / 44); } } }
     else if (o.t === 'ride') { if (o.i === me) { M.me = { r: o.r }; M.seats(); if (o.r) { this.res = o.r; this.seat(); } } else { M.ride(o.i, o.r); if (o.r) this.phase(o.r); } }
     else if (o.t === 'sky') { const w = this.sky; this.sky = { h: o.h, w: o.w, f: o.f, at: o.at }; const m = M.M.get(o.i); if (m && w && w.h !== o.h) this.feed(`${m.cut}さんが|時刻を|変えました`, m.k); this.light(false); if (this.a.sheet === 'tm') this.a.timeUI(); }
     else if (o.t === 'wing') { this.topsW(o.top); const m = M.M.get(o.i), s = Number(o.p).toLocaleString('ja-JP'); if (o.i === me) this.rankW(o); else if (m && !m.away) this.feed(`${m.cut}さんが|竜の冒険で|${s}点|${o.r === 1 ? '（この園で1位）' : ''}`, m.k); }
     else if (o.t === 'star') { this.tops(o.top); const m = M.M.get(o.i), s = Number(o.p).toLocaleString('ja-JP'); if (o.i === me) { const q = this.a.mem.get('starq'); if (q && o.p >= q.p) this.a.mem.del('starq'); this.rank(o); } else if (m && !m.away) this.feed(`${m.cut}さんが|星すくいで|${s}点|${o.r === 1 ? '（この園で1位）' : ''}`, m.k); }
-    this.bar(/^(do|pop|wear)$/.test(o.t));
+    this.bar(/^(do|pop|wear|yt)$/.test(o.t));
   }
   // --- 園の時計・時刻・花火 ---
   // 自分の経過時間で進めながら、サーバーの時計へ少しずつ寄せる。大きくずれていたら飛ぶ
