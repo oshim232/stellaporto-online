@@ -47,6 +47,10 @@ export const parkName = s => s[0] === 'v' ? STARS[+s.slice(1) - 1] + 'の園' : 
 // 乗り物。席の番号はサーバーが決める
 export const RIDES = ['mono', 'coaster', 'ferris', 'crsl', 'swings', 'spin', 'ship', 'cups', 'octo', 'drop', 'dive', 'crew', 'wing', 'parade', 'bobo', 'flume'];
 
+// 相乗り：[いっしょに出発できる人数, 1台の席の数, 台の数]。同じ仲間は、同じ1台に乗る。
+// 竜は2人の組になり、組のあいだだけで知らせ（cw）を送り合う。星船とパレードには、別に乗り方がある。潜水艇は、ひとりで乗る
+export const PARTY = { mono: [8, 8, 1], coaster: [6, 6, 1], ferris: [4, 4, 20], crsl: [8, 12, 1], swings: [8, 16, 1], spin: [8, 10, 1], ship: [6, 11, 1], cups: [3, 3, 12], octo: [3, 3, 8], drop: [6, 9, 1], wing: [2, 2, 12], bobo: [6, 6, 1], flume: [4, 4, 1] };
+
 // 園の時計（秒）。乗り物・水面・花火の動きを全員でそろえる。6時間でひと回りする
 export const LOOP = 21600, clock = ms => (ms / 1000 + 1700) % LOOP;
 
