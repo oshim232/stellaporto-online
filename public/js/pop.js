@@ -9,7 +9,7 @@ const cut = (e, t) => { e.textContent = ''; t.split('|').forEach((x, i) => { if 
 export const COST = { tub: 3, fill: 1 }; // 値段（枚）：入れ物つき、おかわり
 const FIRST = 10, DAILY = 5, SERVED = [0, 1]; // はじめに持っている枚数、1日の最初の入園でもらえる枚数、どの屋台にもある味
 // アトラクションに乗りきったときの枚数。その日にはじめて乗ったアトラクションは FRESH 倍になる
-export const PAY = { coaster: 6, ferris: 5, ship: 4, cups: 4, octo: 4, drop: 4, maze: 4, mono: 3, crsl: 3, swings: 3, spin: 3 }, FRESH = 2;
+export const PAY = { coaster: 6, ferris: 5, ship: 4, cups: 4, octo: 4, drop: 4, maze: 4, bobo: 4, mono: 3, crsl: 3, swings: 3, spin: 3 }, FRESH = 2;
 // 星すくいでもらえる枚数。c: すくった星の数
 export const starPay = c => clamp(2 + Math.floor(c / 16), 2, 10);
 const LIMIT = 9999; // 持っていられる枚数
