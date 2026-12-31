@@ -48,7 +48,7 @@ export class Party {
   // 0.2秒ごと。near: いま、そばにある乗り物や人
   watch(near) {
     const L = this.a.PLR, now = performance.now(); if (this.sp && now - this.spT > 330) { this.spT = now; this.send({ q: 'spin', v: Math.max(-20, Math.min(20, Math.round(this.sp * 100) / 100)) }); this.sp = 0; } if (L.ride && L.ride.id === 'cups') this.cups();
-    this.near = near && !L.ride && near.id && PARTY[near.id] && !near.mate && !near.go ? near : null; const q = this.mine; if (!q) { this.g = 0; return this.ui(); }
+    this.near = near && !L.ride && near.id && PARTY[near.id] && (near.enter || !near.mate && !near.go) ? near : null; const q = this.mine; if (!q) { this.g = 0; return this.ui(); }
     const r = this.ride(q.r, q.n); if (now > (this.quiet || 0) && !L.ride && !this.a.leaving() && Math.hypot(L.p[0] - r.x, L.p[2] - r.z) > r.r + STAY) { this.quiet = now + 2500; this.send({ q: 'out' }); this.a.tip('乗り場から離れたので、集まりから抜けました。', 4500); }
     if (q.m.length >= PARTY[q.r][0]) { if (!this.fullT) this.fullT = now + FULL; if (now > this.fullT) this.go(); } else this.fullT = 0; this.ui();
   }
