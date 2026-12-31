@@ -1,6 +1,7 @@
 // 相乗りの受付。乗り場で仲間を集めて、いっしょに出発する。竜では、組になった2人のあいだだけの知らせを取りつぐ。
 // だれが集まっているかは、人の控え（p.co）だけに持つので、園が眠っても忘れない
-import { PARTY } from '../public/js/share.js';
+import { PARTY, clock } from '../public/js/share.js';
+import { room } from '../public/js/orb-rules.js';
 
 export class Party {
   // park: 園。人の控え p に持つもの： co 集まり [乗り物, 集まりの番号, 並んだ順, 乗り場の番号]。組で乗っているときは、席 p.r の4つめに相手の番号、5つめに役目（0 かじ取り、1 となり）
@@ -30,7 +31,8 @@ export class Party {
   // 出発。同じ1台の席を、来た順に渡す
   go(p, h) {
     if (!p.co || typeof h !== 'number' || !(Math.abs(h) <= 1e6)) return; const [r, g, , n] = p.co, L = this.men(g), [, size, cars] = PARTY[r]; if (L[0] !== p || L.length < 2) return;
-    const on = this.all.filter(q => q.r && q.r[0] === r), used = new Set(on.map(q => q.r[1])), duo = r === 'wing'; let at = null;
+    const orb = r === 'orb', on = this.all.filter(q => q.r && q.r[0] === r && !orb), used = new Set(on.map(q => q.r[1])), duo = r === 'wing'; let at = null;
+    if (orb && !room(this.all.filter(q => q.r && q.r[0] === r).map(q => q.r[2]), clock(Date.now()))) return this.to(p, { q: 'no', y: 'busy' }); // 天球儀は、いつも新しい台で出発する。3台とも飛んでいるときは待つ
     for (let c = 0; c < cars && !at; c++) { const s = Array.from({ length: size }, (_, i) => c * size + i).filter(s => !used.has(s)); if (s.length >= L.length && (cars === 1 || s.length === size)) at = s; } if (!at) return this.to(p, { q: 'no', y: 'busy' }); // 空いた1台がないとき
     const t = on.length ? on[0].r[2] : h; L.forEach((q, i) => { this.park.duel.left(q.i, 'ride'); this.park.treat.left(q.i, 'ride'); q.co = 0; q.r = duo ? [r, at[i], t, L[1 - i].i, i] : [r, at[i], t]; this.park.tail.save(q); });
     for (const q of L) this.park.tell({ t: 'ride', i: q.i, r: q.r }, null, q); for (const q of L) this.to(q, { q: 'go', r, n, m: L.map(v => v.i) }); this.tell();

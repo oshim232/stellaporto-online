@@ -1,6 +1,7 @@
 // 1つの園。中にいる人の位置と動作を受け取り、ほかの人へ配る。
 // だれも動いていないあいだは眠る（WebSocket Hibernation）ので、立ち止まっている時間は無料枠を使わない。
 // 眠るとメモリーの中身は消える。必要なことは、接続ごとの控え（attachment）と storage に残しておく
+import { berth } from '../public/js/orb-rules.js';
 import { DurableObject } from 'cloudflare:workers';
 import { VER, CAP, SIZE, MOVE, BATCH, RIDES, WX, ATE, GOT, okAct, okFest, okKind, okTub, okWear, nameFix, unpack, inBox, clock } from '../public/js/share.js';
 import { MAXPT } from '../public/js/wing-rules.js';
@@ -95,7 +96,7 @@ export class Park extends DurableObject {
   // 乗り物。先に乗っている人がいれば動きをそろえ、空いている席へ。パレードでは、乗りたい席（s）か、その近くへ
   ride(ws, p, o) {
     if (!o.r) { if (!p.r) return; this.party.left(p); p.r = 0; this.save(ws, p); return this.tell({ t: 'ride', i: p.i, r: 0 }, null, p); } if (!RIDES.includes(o.r) || !num(o.h, -1e6, 1e6)) return; this.duel.left(p.i, 'ride'); this.treat.left(p.i, 'ride'); this.party.left(p);
-    const on = [...this.P.values()].filter(q => q !== p && q.r && q.r[0] === o.r), used = new Set(on.map(q => q.r[1])); let s = 0; if (o.r === 'parade') { const { s: at } = slot(clock(Date.now())); s = choose(okSeat(o.s) ? o.s : 0, used, i => car(i, at).go); } else while (used.has(s)) s++; p.r = [o.r, s, on.length ? on[0].r[2] : o.h]; this.save(ws, p); this.tell({ t: 'ride', i: p.i, r: p.r }, null, p);
+    const on = [...this.P.values()].filter(q => q !== p && q.r && q.r[0] === o.r), used = new Set(on.map(q => q.r[1])); let s = 0; if (o.r === 'parade') { const { s: at } = slot(clock(Date.now())); s = choose(okSeat(o.s) ? o.s : 0, used, i => car(i, at).go); } else if (o.r === 'orb') { const [k, h] = berth(on.map(q => [q.r[1], q.r[2]]), o.h, clock(Date.now())); p.r = [o.r, k, h]; } else while (used.has(s)) s++; if (o.r !== 'orb') p.r = [o.r, s, on.length ? on[0].r[2] : o.h]; this.save(ws, p); this.tell({ t: 'ride', i: p.i, r: p.r }, null, p);
   }
   // ぷかぷかボートの、回（始まりの時刻）と星の数。乗っている人のぶんだけ、みんなに伝える
   stars(ws, p, o) { if (p.r && p.r[0] === 'bobo' && Number.isInteger(o.k) && Math.abs(Date.now() - o.k) < 2e5 && Number.isInteger(o.n) && o.n >= 0 && o.n < 400) this.tell({ t: 'bo', i: p.i, k: o.k, n: o.n, f: o.f ? 1 : 0 }, ws, p); }
