@@ -1,12 +1,12 @@
-// 星舟ライン：水路をひと回りする木の舟。船頭が櫂をとり、来園者も乗り合わせる
+// 星舟ライン：水路をひと回りする木の舟。船頭が櫂をとり、来園者も乗り合わせる。止まるのは、舟の駅と花時計の村の駅
 import { star } from './arch.js';
 import { COL } from './props.js';
 import { loft } from './rides.js';
 import { bloom } from './canal-props.js';
-import { LEN, DOCK, LAND, at, dir, where, wrap } from './canal-path.js';
+import { LEN, DOCK, LAND, VS, at, dir, where, wrap } from './canal-path.js';
 import { PI, TAU, T, S, RX, RY, RZ, chain, basis, norm, cross, mix, clamp, xf } from './math.js';
 const TEAL = [.14, .40, .43], GOLD = COL.brass, IV = [.97, .95, .89];
-const N = 6, V = 7.2, ACC = .55, DWELL = 24; // 舟の数、速さ（m/秒）、加速、駅に着いている秒数
+const N = 6, V = 7.2, ACC = .55, DWELL = 24, STAY = 18; // 舟の数、速さ（m/秒）、加速、舟の駅と花時計の村の駅に着いている秒数
 const FL = .16, ROW = [2.15, .95, -.25, -1.45]; // 床の高さと、腰かけの並び
 const SEC = [[-4.7, .50, .98], [-4.2, .86, .84], [-3, 1.16, .70], [-1, 1.30, .62], [1.2, 1.28, .62], [2.9, 1.05, .70], [4.1, .66, .86], [4.9, .26, 1.08], [5.25, .05, 1.26]]; // 前後の位置・半幅・ふちの高さ
 const lerpS = z => { let i = 0; while (i < SEC.length - 2 && SEC[i + 1][0] < z) i++; const a = SEC[i], b = SEC[i + 1], k = clamp((z - a[0]) / (b[0] - a[0])); return [mix(a[1], b[1], k), mix(a[2], b[2], k)]; };
@@ -38,9 +38,10 @@ function boatProto(W) {
   // 舟のうしろに広がる波
   W.proto('wake', 9, 170, [{ glass: g => { g.set('paint', [.93, .98, 1], 30); const row = (s, x0, x1, z0, z1, w0, w1) => { const n = 7; for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, f = t => [s * (mix(x0, x1, t) + Math.sin(t * 5) * .05), mix(z0, z1, t)], w = t => mix(w0, w1, t) * (1 - .75 * t * t), [xa, za] = f(a), [xb, zb] = f(b); const p = [[xa - s * w(a), .025, za], [xa + s * w(a), .025, za], [xb + s * w(b), .02, zb], [xb - s * w(b), .02, zb]]; s > 0 ? g.quad(p[3], p[2], p[1], p[0]) : g.quad(p[2], p[3], p[0], p[1]); } }; for (const s of [-1, 1]) { row(s, .62, 2.5, 4.0, -7.2, .035, .10); row(s, 1.0, 1.85, -1.2, -8.4, .02, .07); } } }], 0);
 }
-// 出発から t 秒で進む道のり。止まる・加速・一定・減速
-const TR = V / ACC, TA = (LEN - V * TR) / V + 2 * TR, PER = TA + DWELL;
-export const pos = t => { t = ((t % PER) + PER) % PER; if (t < DWELL) return 0; t -= DWELL; if (t < TR) return .5 * ACC * t * t; if (t < TA - TR) return .5 * V * TR + V * (t - TR); const u = TA - t; return LEN - .5 * ACC * u * u; };
+// 出発から t 秒で進む道のり。止まる・加速・一定・減速を、駅から駅まで2回くり返す
+const TR = V / ACC, D1 = VS.d - DOCK, D2 = LEN - D1, go = l => l / V + TR, T1 = go(D1), T2 = go(D2), HALT = DWELL + T1, PER = HALT + STAY + T2;
+const run = (t, l) => { const T = go(l); if (t < TR) return .5 * ACC * t * t; if (t < T - TR) return .5 * V * TR + V * (t - TR); const u = Math.max(0, T - t); return l - .5 * ACC * u * u; };
+export const pos = t => { t = ((t % PER) + PER) % PER; return t < DWELL ? 0 : t < HALT ? run(t - DWELL, D1) : t < HALT + STAY ? D1 : D1 + run(t - HALT - STAY, D2); };
 const speed = t => (pos(t + .1) - pos(t - .1) + LEN) % LEN / .2;
 export function starboat(W) {
   boatProto(W); const ph = (k, t) => t + W.sh.mono + k * PER / N;
@@ -55,10 +56,13 @@ export function starboat(W) {
   for (const s of guest) W.seats.push({ rd: 'mono', x: 0, z: 0, R: 85, k: 'sit', at: pt(() => 0), m: t => seat(s, t) });
   for (const s of [0, 3, 5, 6]) W.seats.push({ x: 0, z: 0, R: 70, k: s === 3 ? t => t % 23 < 4 ? 'wave' : 'sit' : 'sit', at: pt(other), m: t => chain(M(other(t), t), T((s & 1 ? -1 : 1) * .52, FL, ROW[s >> 1] - .02)) });
   for (const f of [() => 0, other]) W.seats.push({ x: 0, z: 0, R: 85, k: 'hold', who: 'k01', at: pt(f), m: t => chain(M(f(t), t), T(.08, FL + .30, -3.62)) }); // 船頭
-  const home = t => { const u = ((ph(0, t) % PER) + PER) % PER; return u < DWELL - 6 && u > 1.5; }; let place = '舟の駅', T0 = 0;
-  const ride = { id: 'mono', n: '星舟ライン', x: LAND[0], y: 0, z: 245.6, r: 5.2, dur: TA + 14, zone: 'harbor', get nm() { return `星舟ライン ${place}`; }, get spot() { return place; }, end: t => home(t), seat, npc: s => guest.indexOf(s % 8), out: 0,
-    exitAt: () => [LAND[0] - 1.6 + (T0 % 4) * .8, 0, 245.2, 0], speed: 0,
-    cam: t => { const m = M(0, t), u = ph(0, t); T0 = Math.floor(t); place = where(DOCK + pos(u)); ride.speed = speed(u); return { p: xf(m, [.34, 1.62, 2.28]), f: norm([m[8] - m[4] * .045, m[9] - m[5] * .045, m[10] - m[6] * .045]), up: norm([m[4], m[5], m[6]]) }; },
-    board: t => { W.sh.mono = DWELL - 5 - t; } };
-  W.rides.push(ride); W.boatAt = (k, t) => M(k, t); W.boatTrip = { PER, TA, DWELL, pos, N };
+  // 駅は2つ。どちらからでも乗れて、着いているあいだに降りられる。乗った駅へもどると終わり
+  const STOP = [{ n: '舟の駅', s: 'ステラポルト駅', a: 0, w: DWELL, p: [LAND[0], 0, 245.6], r: 5.2, out: t => [LAND[0] - 1.6 + (t % 4) * .8, 0, 245.2, 0] }, { n: '花時計の村', s: '花時計の村駅', a: HALT, w: STAY, p: [VS.x, 0, -213.9], r: 3.6, out: t => [VS.x - 1.6 + (t % 4) * .8, 0, -213.7, PI] }];
+  const turnOf = t => { const u = ph(0, t); return ((u % PER) + PER) % PER; }, halt = t => { const u = turnOf(t); return STOP.findIndex(s => u > s.a + 1.2 && u < s.a + s.w - 4); };
+  let place = '舟の駅', T0 = 0, was = -1; const mk = k => { const me = STOP[k], o = STOP[1 - k], ride = { id: 'mono', n: '星舟ライン', x: me.p[0], y: 0, z: me.p[2], r: me.r, dur: PER - me.w + 14, zone: 'harbor', get nm() { return `星舟ライン ${place}`; }, get spot() { return place; }, end: t => halt(t) === k, seat, npc: s => guest.indexOf(s % 8), out: 0, speed: 0, stop: 0, call: '',
+    // 途中で降りたら、水路づたいに近いほうの駅へ
+    exitAt: () => { const d = pos(ph(0, T0)), b = Math.abs(d - D1) < Math.min(d, LEN - d) ? 1 : 0; return STOP[b].out(Math.floor(T0)); },
+    cam: t => { const m = M(0, t), u = ph(0, t), h = halt(t); T0 = t; place = where(DOCK + pos(u)); ride.speed = speed(u); ride.stop = h === 1 - k ? 1 : 0; if (h !== was) { was = h; if (ride.stop) ride.call = `${o.s}に着きました。ここで降りることも、このまま乗っていることもできます`; } return { p: xf(m, [.34, 1.62, 2.28]), f: norm([m[8] - m[4] * .045, m[9] - m[5] * .045, m[10] - m[6] * .045]), up: norm([m[4], m[5], m[6]]) }; },
+    board: t => { was = k; ride.call = ''; W.sh.mono = me.a + me.w - 5 - t; } }; return ride; };
+  W.rides.push(mk(0), mk(1)); W.boatAt = (k, t) => M(k, t); W.boatTrip = { PER, HALT, STAY, DWELL, pos, N };
 }

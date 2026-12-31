@@ -191,7 +191,7 @@ void main(){if(gl_FragCoord.z>texelFetch(uZ,ivec2(gl_FragCoord.xy),0).r)discard;
 // 電飾・花火・水しぶきなどの光点／粒
 export const VS_PTS = FRAME + UTIL + `
 layout(location=0) in vec4 aP;layout(location=1) in vec4 aC;layout(location=2) in vec4 aK;uniform sampler2D uZ;uniform vec4 uP;out vec4 vC;out float vS;out float vK;
-void main(){vec4 q=uVP*vec4(aP.xyz,1.);gl_Position=q;vK=aK.x;float on=1.;vec3 c=aC.rgb*aC.rgb;if(aK.x<.5){float tw=aK.y;on=uSunC.w;float ph=fract(aK.z-uCam.w*aK.w);if(tw>1.5)on*=.35+1.3*smoothstep(.35,.0,abs(ph-.5));else if(tw>.5)on*=.55+.75*smoothstep(.6,1.,sin(uCam.w*2.3+aK.z*97.)*.5+.5);}
+void main(){vec4 q=uVP*vec4(aP.xyz,1.);gl_Position=q;vK=aK.x;float on=1.;vec3 c=aC.rgb*aC.rgb;if(aK.x<.5){float tw=aK.y;on=tw>2.5?1.:uSunC.w;float ph=fract(aK.z-uCam.w*aK.w);if(tw>1.5)on*=.35+1.3*smoothstep(.35,.0,abs(ph-.5));else if(tw>.5)on*=.55+.75*smoothstep(.6,1.,sin(uCam.w*2.3+aK.z*97.)*.5+.5);}
  float px=aP.w/q.w*uP.x;float mn=1.6;float sz=max(px,mn);float fade=min(1.,px*px/(mn*mn)*1.);vec2 u=q.xy/q.w*.5+.5;float z=q.z/q.w*.5+.5;float d=textureLod(uZ,clamp(u,0.,1.),0.).r;float vis=z<=d+3e-5?1.:0.;if(q.w<.05||on*fade*vis*aC.a<.002){gl_Position=vec4(2,2,2,1);gl_PointSize=1.;return;}
  gl_PointSize=min(sz,uP.y);vS=sz;vC=vec4(c,aC.a*on*fade);}`;
 export const FS_PTS = `in vec4 vC;in float vS;in float vK;out vec4 o;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;float a=vK>.5?(1.-r)*(1.-r):smoothstep(1.,.0,r)*(.25+4.*exp(-r*16.));o=vec4(vC.rgb*vC.a*a,vK>1.5?vC.a*a*.0:0.);}`;

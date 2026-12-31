@@ -9,7 +9,7 @@ import { PI, T, RY, chain } from './math.js';
 
 // 昼と夜の、5台のキャラクター。持ち場が通り道から離れているものから選ぶ（同じ姿が2つ並んで見えないように）
 const HERO = [['m03', 'm14', 'm05', 'm07', 'm16'], ['m15', 'm14', 'm03', 'm06', 'm16']], SPARE = 'm10'; // SPARE: 遊ぶ人が同じ姿のときの代わり
-const suit = t => { const w = new Array(WEARS).fill(0); for (const q of t.split(' ')) { const [s, k] = q.split(':'), i = SLOT.indexOf(s), n = GOODS[s].findIndex(g => g[0] === k); if (n < 0) throw new Error('衣装 ' + q); w[i] = n + 1; } return w; };
+export const suit = t => { const w = new Array(WEARS).fill(0); for (const q of t.split(' ')) { const [s, k] = q.split(':'), i = SLOT.indexOf(s), n = GOODS[s].findIndex(g => g[0] === k); if (n < 0) throw new Error('衣装 ' + q); w[i] = n + 1; } return w; };
 const TEAM = [['p05', 'p03', 'a13', 'a05'], ['p07', 's09', 'p02', 'a04'], ['p02', 's11', 'p05', 'p11'], ['p02', 'p11', 's09', 'p03'], ['a13', 'a05', 'p07', 's01']]; // 踊り手の姿（右前、左前、右うしろ、左うしろ）
 const SUIT = [
   ['head:star neck:bow top:circus', 'head:flower neck:lei top:floral', 'head:sailor neck:scarf top:marine', 'head:rabbit neck:bow top:tee', 'head:dragon back:hero top:forest'].map(suit),

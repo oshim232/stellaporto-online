@@ -1,12 +1,15 @@
-// 園をぐるりと囲む柵。石の台座に鉄の格子を立て、石の門柱でつなぐ。入口は入園ゲートだけ
+// 園をぐるりと囲む柵。石の台座に鉄の格子を立て、石の門柱でつなぐ。入口は入園ゲートと、花時計の村の駅だけ
 import { star } from './arch.js';
 import { COL } from './props.js';
+import { VS } from './canal-path.js';
 import { PI, TAU, T, S, RY, chain, clamp, mix } from './math.js';
 const IR = [.12, .22, .23], ST = [.95, .92, .85];
 // 園の内と外の境。歩けるのは内側だけ（南へ張り出した所は、ゲートの外の駅前）
-export const BOUND = [[-206, 150], [-206, -170], [-170, -204], [-90, -208], [90, -208], [170, -204], [206, -170], [206, 150], [170, 168], [46, 168], [46, 247.05], [-46, 247.05], [-46, 168], [-170, 168]];
+const RING = [[-206, 150], [-206, -170], [-170, -204], [-90, -208], [90, -208], [170, -204], [206, -170], [206, 150], [170, 168], [46, 168], [46, 247.05], [-46, 247.05], [-46, 168], [-170, 168]];
+// 北の柵の外へ、花時計の村の駅の岸壁までを張り出させる
+export const BOUND = [...RING.slice(0, 4), [VS.x0, -208], [VS.x0, VS.q + .45], [VS.x1, VS.q + .45], [VS.x1, -208], ...RING.slice(4)];
 const OUT = .45, line = () => { // 柵を立てる線：右の翼の端から園をひと回りして左の翼の端まで
-  const B = BOUND, P = [[34.1, 168], B[8], B[7], B[6], B[5], B[4], B[3], B[2], B[1], B[0], B[13], [-34.1, 168]], n = P.length, N = P.map((p, i) => { const f = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }; const u = f(P[Math.max(0, i - 1)], P[Math.max(1, i)]), v = f(P[Math.min(n - 2, i)], P[Math.min(n - 1, i + 1)]), m = [u[0] + v[0], u[1] + v[1]], q = 2 / (m[0] * m[0] + m[1] * m[1]); return i === 0 || i === n - 1 ? [0, 0] : [m[0] * q, m[1] * q]; });
+  const B = RING, P = [[34.1, 168], B[8], B[7], B[6], B[5], B[4], B[3], B[2], B[1], B[0], B[13], [-34.1, 168]], n = P.length, N = P.map((p, i) => { const f = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; }; const u = f(P[Math.max(0, i - 1)], P[Math.max(1, i)]), v = f(P[Math.min(n - 2, i)], P[Math.min(n - 1, i + 1)]), m = [u[0] + v[0], u[1] + v[1]], q = 2 / (m[0] * m[0] + m[1] * m[1]); return i === 0 || i === n - 1 ? [0, 0] : [m[0] * q, m[1] * q]; });
   return P.map((p, i) => [p[0] + N[i][0] * OUT, p[1] + N[i][1] * OUT]);
 };
 export const FENCE = line();
@@ -29,6 +32,6 @@ export function fenceProtos(W) {
 export function buildFence(W) {
   W.use('fence', 60); for (const s of [-1, 1]) W.solid(s < 0 ? -47 : 33.9, 167.6, s < 0 ? -33.9 : 47, 170, -5, 40); // 券売所から広場のはしまで
   let k = 0; const I = [1, 1, 1];
-  for (let i = 0; i < FENCE.length - 1; i++) { const a = FENCE[i], b = FENCE[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(2, Math.round(l / 8.2) * 2), ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), s = l / n / 4; for (let j = 0; j < n; j++) { const p = [mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)]; W.putM('fence', chain(T(p[0], 0, p[1]), RY(ry), S(s, 1, 1)), I, 1); if (j % 2 === 0) { const lamp = k++ % 3 === 0; W.putM(lamp ? 'pierL' : 'pier', chain(T(p[0], 0, p[1]), RY(ry)), I, 1); if (lamp) { W.bulb(p[0], 3.1, p[1], .3, [1, .8, .5]); if (k % 2) W.light(p[0], 3.4, p[1], 7, [5, 3.7, 2.2]); } } } }
+  for (let i = 0; i < FENCE.length - 1; i++) { const a = FENCE[i], b = FENCE[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(2, Math.round(l / 8.2) * 2), ry = Math.atan2(-(b[1] - a[1]), b[0] - a[0]), s = l / n / 4; for (let j = 0; j < n; j++) { const p = [mix(a[0], b[0], j / n), mix(a[1], b[1], j / n)], gap = p[1] < -208 && p[0] < VS.x1 + .1 && p[0] > VS.x0 + .1; /* 駅の所は、駅の建物と柵がつなぐ */ if (!gap) W.putM('fence', chain(T(p[0], 0, p[1]), RY(ry), S(s, 1, 1)), I, 1); if (j % 2 === 0 && (!gap || p[0] > VS.x1 - .1)) { const lamp = k++ % 3 === 0; W.putM(lamp ? 'pierL' : 'pier', chain(T(p[0], 0, p[1]), RY(ry)), I, 1); if (lamp) { W.bulb(p[0], 3.1, p[1], .3, [1, .8, .5]); if (k % 2) W.light(p[0], 3.4, p[1], 7, [5, 3.7, 2.2]); } } } }
   for (const p of [FENCE[FENCE.length - 1]]) W.putM('pierL', T(p[0], 0, p[1]), I, 1);
 }

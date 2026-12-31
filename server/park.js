@@ -61,6 +61,7 @@ export class Park extends DurableObject {
     else if (o.t === 'pop') this.snack(ws, p, o);
     else if (o.t === 'wear') this.dress(ws, p, o);
     else if (o.t === 'ride') this.ride(ws, p, o);
+    else if (o.t === 'bo') this.stars(ws, p, o);
     else if (o.t === 'sky') this.weather(p, o);
     else if (o.t === 'star') this.score(p, o);
     else if (o.t === 'wing') this.score(p, o, 'air');
@@ -91,6 +92,8 @@ export class Park extends DurableObject {
     if (!o.r) { if (!p.r) return; p.r = 0; this.save(ws, p); return this.tell({ t: 'ride', i: p.i, r: 0 }, null, p); } if (!RIDES.includes(o.r) || !num(o.h, -1e6, 1e6)) return; this.duel.left(p.i, 'ride'); this.treat.left(p.i, 'ride');
     const on = [...this.P.values()].filter(q => q !== p && q.r && q.r[0] === o.r), used = new Set(on.map(q => q.r[1])); let s = 0; if (o.r === 'parade') { const { s: at } = slot(clock(Date.now())); s = choose(okSeat(o.s) ? o.s : 0, used, i => car(i, at).go); } else while (used.has(s)) s++; p.r = [o.r, s, on.length ? on[0].r[2] : o.h]; this.save(ws, p); this.tell({ t: 'ride', i: p.i, r: p.r }, null, p);
   }
+  // ぷかぷかボートの、回（始まりの時刻）と星の数。乗っている人のぶんだけ、みんなに伝える
+  stars(ws, p, o) { if (p.r && p.r[0] === 'bobo' && Number.isInteger(o.k) && Math.abs(Date.now() - o.k) < 2e5 && Number.isInteger(o.n) && o.n >= 0 && o.n < 400) this.tell({ t: 'bo', i: p.i, k: o.k, n: o.n, f: o.f ? 1 : 0 }, ws, p); }
   // 時刻・空模様・花火。友だちだけの園でだけ変えられる
   weather(p, o) {
     const now = Date.now(); if (p.g[0] !== 'f' || now - this.skyT < 700 || !num(o.h, 6, 21.5) || !WX.includes(o.w)) return; this.skyT = now; this.sky = { h: Math.round(o.h * 100) / 100, w: o.w, f: o.f ? 1 : 0, at: now }; this.ctx.storage.put('sky', this.sky); this.tell({ t: 'sky', i: p.i, ...this.sky });

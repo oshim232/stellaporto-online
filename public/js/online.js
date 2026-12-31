@@ -51,6 +51,7 @@ export class Online {
     if (o.t === 'in') { const m = this.enter(o.p, o.q), g = this.gone.get(this.id(o.p)); this.gone.delete(this.id(o.p)); if (g) clearTimeout(g); else if (!o.q && !m.away) { this.feed(`${m.cut}さんが|来ました`, m.k); this.a.snd.tick(2); this.a.snd.pip(1320, .12, .3, .05, 'triangle', 1.002); } this.fol.meet(m); }
     else if (o.t === 'out') { const lost = this.fol.i === o.i, hush = lost || o.y; this.duel.left(o.i); const m = M.drop(o.i); if (m && !m.away) { const k = this.id(m); this.gone.set(k, setTimeout(() => { this.gone.delete(k); if (!hush) this.feed(`${m.cut}さんが|帰りました`, m.k); }, 6000)); } if (lost) this.fol.miss(); } // y: 追いはらった間柄になった（帰ったのではないので、なにも言わない）
     else if (o.t === 'me') { if (o.i === me) this.nick = o.n; else { const m = M.M.get(o.i); if (m) this.fol.named(this.enter({ i: o.i, k: o.k, n: o.n, r: m.r }, true)); } }
+    else if (o.t === 'bo') { if (o.i !== me && this.heard) this.heard(o); } // ぷかぷかボートの星の数
     else if (o.t === 'pop') this.pop.seen(o);
     else if (o.t === 'wear') this.shop.seen(o);
     else if (o.t === 'do') { const m = M.act(o.i, o.e); if (m && m.on) { const p = this.a.PLR.eye || this.a.PLR.p, d = Math.hypot(m.x - p[0], m.z - p[2]); if (d < 40) { this.a.snd.pip(o.e >= SAY ? 980 : 1240, 0, .14, .06 * (1 - d / 48), 'triangle', 1.2); this.a.snd.act(mime(o.e), 1 - d / 44); } } }

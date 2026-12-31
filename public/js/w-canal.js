@@ -8,25 +8,26 @@ import { rock } from './w-lands.js';
 import { smoothPoly } from './world.js';
 import { fenceD } from './w-fence.js';
 import { starboat } from './starboat.js';
-import { LEN, DOCK, QUAY, ISLE, at, dir, half, off, bank, nearest, where, mark, wrap } from './canal-path.js';
+import { LEN, DOCK, QUAY, ISLE, VS, at, dir, half, off, bank, nearest, where, mark, wrap } from './canal-path.js';
 import { PI, TAU, T, S, RX, RY, RZ, chain, rng, mix, clamp, smooth, norm, cross, sub, noise3, fbm3 } from './math.js';
 const WATER = [.17, .37, .40], LIT = [1, .78, .46];
 const CAVE = [mark('星のほら穴') + 128, mark('星のほら穴') + 128 + 78]; // ほら穴の入口と出口の道のり
-const stone = d => { const p = at(d); return Math.abs(p[0]) < 46.5 && p[2] > 230; }; // 舟の駅の石の岸
+const berth = (d, e = 0) => { const p = at(d); return p[2] < -205 && p[0] > 5.8 - e && p[0] < 35.1 + e; }; // 花時計の村の駅の岸壁（園側だけ）
+const stone = (d, s) => { const p = at(d); return Math.abs(p[0]) < 46.5 && p[2] > 230 || s < 0 && berth(d); }; // 石の岸
 const inCave = (d, e = 0) => { d = wrap(d); return d > CAVE[0] - e && d < CAVE[1] + e; };
 
 // 水面と両岸
 function water(W) {
-  const g = W.g, G = W.ground, st = 2.5, n = Math.round(LEN / st), D = i => wrap(i / n * LEN), ring = (s, e) => Array.from({ length: n }, (_, i) => bank(D(i), s, stone(D(i)) ? 0 : e)), path = (c, P) => { P.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1])); c.closePath(); };
+  const g = W.g, G = W.ground, st = 2.5, n = Math.round(LEN / st), D = i => wrap(i / n * LEN), ring = (s, e) => Array.from({ length: n }, (_, i) => bank(D(i), s, stone(D(i), s) ? 0 : e)), path = (c, P) => { P.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](p[0], p[1])); c.closePath(); };
   G.fill('water', c => { path(c, ring(1, .55)); path(c, ring(-1, .55).reverse()); }); // 岸の土手が、塗りの境目をおおう
   // 水面は短く区切り、近くの分だけに映り込みを描く
   const per = 16; for (let a = 0; a < n; a += per) { W.use('canal-w' + a); W.cur.water = true; g.set('water', WATER, 255 - Math.round(.34 * 255)); for (let i = a; i < Math.min(n, a + per); i++) { const d = i / n * LEN, e = (i + 1) / n * LEN, y = W.waterY, l = bank(d, -1, .7), r = bank(d, 1, .7), l2 = bank(e, -1, .7), r2 = bank(e, 1, .7); g.quad([l[0], y, l[1]], [r[0], y, r[1]], [r2[0], y, r2[1]], [l2[0], y, l2[1]]); } g.p1 = 0; }
   // 土手：水の中の土、草のへり、なだらかな肩
-  const sec = [[-1.5, -2.0], [-.7, -1.0], [-.15, -.52], [.32, -.32], [.68, -.02], [1.35, .15], [2.3, .09], [3.1, -.03]]; for (const s of [-1, 1]) for (let a = 0; a < n; a += per) { W.use('bank' + s + a, 140); let pv = null; for (let i = a; i <= Math.min(n, a + per); i++) { const d = i / n * LEN, dd = wrap(d); if (stone(dd) || inCave(dd, -3)) { pv = null; continue; } const w = u => (noise3(d * .16 + u * 3, s * 9, 2) - .5), row = sec.map(([u, y], k) => { const e = u + (k > 0 && k < 5 ? w(k) * .7 : 0), p = bank(d, s, e); return [p[0], y + (k > 3 && k < 7 ? w(k + 9) * .16 : 0), p[1]]; }); if (pv) for (let k = 0; k < sec.length - 1; k++) { const A = pv[k], B = row[k], c = row[k + 1], e = pv[k + 1]; g.set(k < 3 ? 'soil' : 'grass', k < 3 ? [1.0, .95, .86] : [1, 1, 1]); const N = norm(cross(sub(e, A), sub(B, A))); const f = N[1] < 0 ? -1 : 1, nn = [N[0] * f, N[1] * f, N[2] * f]; const v = [A, B, c, e].map(p => g.v(p[0], p[1], p[2], ...nn, 1, 0, 0, p[0], -p[2])); f > 0 ? (g.t(v[0], v[3], v[2]), g.t(v[0], v[2], v[1])) : (g.t(v[0], v[1], v[2]), g.t(v[0], v[2], v[3])); } pv = row; } }
+  const sec = [[-1.5, -2.0], [-.7, -1.0], [-.15, -.52], [.32, -.32], [.68, -.02], [1.35, .15], [2.3, .09], [3.1, -.03]]; for (const s of [-1, 1]) for (let a = 0; a < n; a += per) { W.use('bank' + s + a, 140); let pv = null; for (let i = a; i <= Math.min(n, a + per); i++) { const d = i / n * LEN, dd = wrap(d); if (stone(dd, s) || inCave(dd, -3)) { pv = null; continue; } const w = u => (noise3(d * .16 + u * 3, s * 9, 2) - .5), row = sec.map(([u, y], k) => { const e = u + (k > 0 && k < 5 ? w(k) * .7 : 0), p = bank(d, s, e); return [p[0], y + (k > 3 && k < 7 ? w(k + 9) * .16 : 0), p[1]]; }); if (pv) for (let k = 0; k < sec.length - 1; k++) { const A = pv[k], B = row[k], c = row[k + 1], e = pv[k + 1]; g.set(k < 3 ? 'soil' : 'grass', k < 3 ? [1.0, .95, .86] : [1, 1, 1]); const N = norm(cross(sub(e, A), sub(B, A))); const f = N[1] < 0 ? -1 : 1, nn = [N[0] * f, N[1] * f, N[2] * f]; const v = [A, B, c, e].map(p => g.v(p[0], p[1], p[2], ...nn, 1, 0, 0, p[0], -p[2])); f > 0 ? (g.t(v[0], v[3], v[2]), g.t(v[0], v[2], v[1])) : (g.t(v[0], v[1], v[2]), g.t(v[0], v[2], v[3])); } pv = row; } }
 }
 // 道のり d の岸 s から、陸へ e だけ入った所
 const land = (W, d, s, e) => { const p = bank(d, s, e); return [p[0], W.gy ? W.gy(p[0], p[1]) : 0, p[1]]; };
-const ok = (x, z, r = 1.5) => fenceD(x, z) > r && Math.max(Math.abs(x) - 206, Math.abs(z + 20) - 188) > -400;
+const ok = (x, z, r = 1.5) => fenceD(x, z) > r && !(z < -205 && x > VS.x0 - 3 && x < VS.x1 + 3) && Math.max(Math.abs(x) - 206, Math.abs(z + 20) - 188) > -400;
 const face = (d, s) => { const t = dir(d); return Math.atan2(t[2] * s, -t[0] * s); }; // 岸 s から水路を向く角度
 // ほら穴：岩の丘をくぐる。天井に星、壁に光る水晶
 function cave(W, R) {
@@ -60,7 +61,7 @@ function banks(W) {
   const boat = (d, s, tint) => { const p = bank(d, s, -1.15), t = dir(d); W.put('boat', p[0], W.waterY + .1, p[1], Math.atan2(t[0], t[2]) + R.r(-.08, .08), 1, tint); };
   const bridge = (k, d, y = 0) => { const p = off(d, (half(d, 1) - half(d, -1)) / 2), t = dir(d); g.push(chain(T(p[0], y, p[1]), RY(Math.atan2(t[0], t[2])))); W.put(k, 0, 0, 0); g.pop(); for (const s of [-1, 1]) { const q = off(d, s * 11.5); if (s < 0) W.ground.path('agg', 2.2, [off(d, -9.5), off(d, -14)]); } };
   // どの岸にも：草むら、低い木、ところどころに岩
-  W.use('cn-green', 90); along(DOCK + 50, DOCK - 50, 5.5, d => { if (inCave(d, 6)) return; for (const s of [-1, 1]) { if (R() < .55) { const p = land(W, d + R.r(-2, 2), s, R.r(1.5, 4.5)); if (ok(p[0], p[2], 1.2)) W.scatter(R.pick(['shrub', 'azalea', 'hydra', 'shrub', 'rose']), p[0], p[1], p[2], R.r(0, 6), R.r(.8, 1.35)); } if (R() < .30) { const p = bank(d + R.r(-2, 2), s, R.r(-.3, .4)); W.put('rk' + R.i(0, 3), p[0], -.35, p[1], R.r(0, 6), R.r(.35, .8)); } if (R() < .4 && !(s > 0 && wrap(d - E) < wrap(F - E))) reeds(d, s, 2); } });
+  W.use('cn-green', 90); along(DOCK + 50, DOCK - 50, 5.5, d => { if (inCave(d, 6)) return; for (const s of berth(d, 3) ? [1] : [-1, 1]) { if (R() < .55) { const p = land(W, d + R.r(-2, 2), s, R.r(1.5, 4.5)); if (ok(p[0], p[2], 1.2)) W.scatter(R.pick(['shrub', 'azalea', 'hydra', 'shrub', 'rose']), p[0], p[1], p[2], R.r(0, 6), R.r(.8, 1.35)); } if (R() < .30) { const p = bank(d + R.r(-2, 2), s, R.r(-.3, .4)); W.put('rk' + R.i(0, 3), p[0], -.35, p[1], R.r(0, 6), R.r(.35, .8)); } if (R() < .4 && !(s > 0 && wrap(d - E) < wrap(F - E))) reeds(d, s, 2); } });
   // 1 舟の駅を出てすぐの石橋（着く前の橋と対になる）
   W.use('cn-br', 200); bridge('bridgeS', A + 9); bridge('bridgeS', wrap(DOCK - (A + 9 - DOCK) + 1)); bridge('bridgeW', B + 74); bridge('bridgeW', C + 128); bridge('bridgeW', wrap(F + 66));
   // 2 柳の入り江：しだれ柳、睡蓮、東屋のある中の島、白鳥
@@ -76,7 +77,7 @@ function banks(W) {
   // 4 花明かりの岸：桜、藤だな、石灯ろう
   W.use('cn-flower', 130); along(C, D - 4, 13, (d, i) => { tree('cherry' + (i & 1), d, i & 1 ? 1 : -1, R.r(1.8, 2.8), 1.02); if (i % 2) tree('cherry' + (i & 1), d + 5, 1, R.r(4, 8), 1.1); lampAt(d + 6.5, i & 1 ? 1 : -1, 'toro', .9); drift(d + 5, 1, 1.9, 26, [[1, .62, .76], [1, .86, .92], [.86, .55, .86]]); drift(d, -1, 2.0, 20, [[.76, .60, .96], [.98, .95, 1], [.66, .52, .94]]); if (i % 3 === 1) { const p = land(W, d + 7, 1, 2.2); W.put('fuji', p[0], p[1], p[2], face(d + 7, 1), 1.05); } });
   // 5 北の森とほら穴
-  cave(W, R); W.use('cn-fir', 120); along(D, E, 8.5, (d, i) => { if (inCave(d, 7)) return; const s = i & 1 ? 1 : -1; const p = land(W, d, 1, R.r(2.4, 6)); W.put(R.pick(['fir0', 'fir1', 'fir0', 'maple1']), p[0], p[1] - .1, p[2], i, R.r(.7, 1.05)); if (i % 2) { const q = land(W, d + 3, -1, R.r(1.8, 2.6)); if (ok(q[0], q[2], 2.6)) W.put('fir0', q[0], q[1], q[2], i, .5); } if (i % 2 === 0) lampAt(d + 4, s, 'toro', .8); if (R() < .7) { const q = bank(d, s, .1); rock(W, q[0], q[1], R.r(.5, 1.1), R, -.4); } drift(d + 2, s, 1.6, 9, [[.45, .56, .98], [.75, .82, 1], [.9, .92, 1]]); });
+  cave(W, R); W.use('cn-fir', 120); along(D, E, 8.5, (d, i) => { if (inCave(d, 7)) return; const s = i & 1 || berth(d, 6) ? 1 : -1; const p = land(W, d, 1, R.r(2.4, 6)); W.put(R.pick(['fir0', 'fir1', 'fir0', 'maple1']), p[0], p[1] - .1, p[2], i, R.r(.7, 1.05)); if (i % 2) { const q = land(W, d + 3, -1, R.r(1.8, 2.6)); if (ok(q[0], q[2], 2.6)) W.put('fir0', q[0], q[1], q[2], i, .5); } if (i % 2 === 0) lampAt(d + 4, s, 'toro', .8); if (R() < .7) { const q = bank(d, s, .1); rock(W, q[0], q[1], R.r(.5, 1.1), R, -.4); } drift(d + 2, s, 1.6, 9, [[.45, .56, .98], [.75, .82, 1], [.9, .92, 1]]); });
   // 6 海のみはらし：低い石垣と係留の柱、帆を休める小舟。外側の木は植えず、海を見せる
   W.use('cn-sea', 140); along(E + 22, F, 11, (d, i) => { const p = bank(d, 1, -.35), q = bank(d + 4, 1, -.35); g.set('timber', [.52, .40, .31]); for (const o of [p, q]) { g.at(o[0], 0, o[1], 0, () => { g.lathe([[.13, -2], [.13, .85], [.10, .92], [0, .94]], 8); g.set('canvas', [.93, .90, .82]); g.lathe([[.145, .45], [.15, .50], [.145, .62]], 8); g.set('timber', [.52, .40, .31]); }); } g.set('canvas', [.88, .82, .68]); g.tube(Array.from({ length: 7 }, (_, k) => { const t = k / 6; return [mix(p[0], q[0], t), .56 - Math.sin(t * PI) * .28, mix(p[1], q[1], t)]; }), .022, 4); if (i % 3 === 1) boat(d + 2, 1, R.pick([[1, 1, 1], [1, .92, .8], [.85, .95, 1]])); if (i % 2) lampAt(d + 7, i % 4 === 1 ? 1 : -1, i % 4 === 1 ? 'toro' : 'lampW', .9); drift(d, -1, 2, 18, [[.40, .55, .98], [.98, .97, .92], [.55, .72, 1]]); if (i % 4 === 0) tree('palm', d + 3, -1, 2.4, .95); });
   for (const [x, z, r, s] of [[-300, 40, .4, 1], [-345, -40, -.5, 1.1], [-322, 96, 1.2, .9], [-410, 10, .1, 1.2]]) W.addDyn('yacht', t => chain(T(x + 9 * Math.sin(t * .05 + z), -1.55 + .1 * Math.sin(t * .8 + x), z + 14 * Math.sin(t * .031 + x)), RY(r + .1 * Math.sin(t * .1)), RZ(.05 * Math.sin(t * .7 + z)), S(s)), { id: 0 });

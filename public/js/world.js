@@ -17,6 +17,7 @@ import { hill } from './flume-path.js';
 import { buildOuter } from './w-outer.js';
 import { canalProtos } from './canal-props.js';
 import { buildCanal, mapLine } from './w-canal.js';
+import { buildVillStation } from './w-vstation.js';
 import { FENCE, fenceD } from './w-fence.js';
 import { popStands } from './pop-stand.js';
 import { buildRoost } from './w-roost.js';
@@ -51,9 +52,9 @@ export class Ground {
 }
 
 export async function buildWorld(q, tick) {
-  const W = new Scene(q), g = W.g; W.ground = new Ground(q.gmap || 1536); W.signs = new Signs(2048, 3072, q.sgn || 1); W.dyn = []; W.zones = []; W.rides = []; W.q = q; W.fount = []; W.jets = []; W.seats = []; W.sh = { mono: 0, coaster: 0, ferris: 0 };
+  const W = new Scene(q), g = W.g; W.ground = new Ground(q.gmap || 1536); W.signs = new Signs(2048, 3200, q.sgn || 1); W.dyn = []; W.zones = []; W.rides = []; W.q = q; W.fount = []; W.jets = []; W.seats = []; W.sh = { mono: 0, coaster: 0, ferris: 0 };
   defineTrees(W); defineProps(W); shopProtos(W); canalProtos(W); await tick(.1);
-  const steps = [buildStation, buildGate, buildGalleria, buildHub, buildCastle, buildLands, buildFlume, buildShops, buildOuter, buildCanal, popStands, buildRoost, buildParade]; for (let i = 0; i < steps.length; i++) { g.m.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); g.st.length = 0; g.uvs = 1; g.ao = 1; const r = steps[i](W); if (r && r.then) await r; if (g.st.length) console.warn('matrix stack', steps[i].name, g.st.length); await tick(.15 + .6 * (i + 1) / steps.length); }
+  const steps = [buildStation, buildGate, buildGalleria, buildHub, buildCastle, buildLands, buildFlume, buildShops, buildOuter, buildCanal, buildVillStation, popStands, buildRoost, buildParade]; for (let i = 0; i < steps.length; i++) { g.m.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); g.st.length = 0; g.uvs = 1; g.ao = 1; const r = steps[i](W); if (r && r.then) await r; if (g.st.length) console.warn('matrix stack', steps[i].name, g.st.length); await tick(.15 + .6 * (i + 1) / steps.length); }
   // 平らな地面（舗装はシェーダーが塗り分ける）
   W.use('ground'); W.layer('ground'); g.set('paver', [1, 1, 1]); const n = 12; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x0 = AREA.x0 + AREA.w * i / n, x1 = AREA.x0 + AREA.w * (i + 1) / n, z0 = AREA.z0 + AREA.d * j / n, z1 = AREA.z0 + AREA.d * (j + 1) / n; g.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0]); }
   friendWalls(W); gulls(W); await tick(.78); const [a, b] = W.ground.textures(); W.fenceD = fenceD; W.pruned = W.prune((x, z) => W.ground.at(x, z)); await tick(.82); const sc = W.finish(); await tick(.84); W.mapCv = drawMap(W); await tick(.87); sc.gA = a; sc.gB = b; sc.gM = [AREA.x0, AREA.z0, 1 / AREA.w, 1 / AREA.d]; sc.gId = new Float32Array([MID.grass, MID.setts, MID.marble, MID.herring, MID.aggregate, MID.skytile, MID.paver, MID.lime]);
@@ -88,7 +89,7 @@ function drawMap(W) {
   relief(x, X, Y, s / AREA.d); { const k = s / AREA.d, el = (rx, rz, f, st) => { x.beginPath(); x.ellipse(X(0), Y(-76), rx * k, rz * k, 0, 0, TAU); if (f) { x.fillStyle = f; x.fill(); } if (st) { x.strokeStyle = st; x.lineWidth = 2; x.stroke(); } }; x.save(); x.translate(3, 4); el(32, 27.5, 'rgba(20,60,70,.3)'); x.restore(); el(32, 27.5, '#efe5cd', '#fbf6e8'); x.fillStyle = '#e7d7b8'; x.fillRect(X(-4.8), Y(-117), 9.6 * k, 82 * k); } x.fillStyle = 'rgba(70,96,60,.32)'; for (const P of W.protos) if (/^(oak|linden|cherry|maple|fir|palm)/.test(P.name)) for (const t of P.inst) { x.beginPath(); x.arc(X(t.x) + 2, Y(t.z) + 2, 6.5, 0, TAU); x.fill(); } for (const P of W.protos) if (/^(oak|linden|cherry|maple|fir|palm)/.test(P.name)) { x.fillStyle = P.name.startsWith('cherry') ? '#e6bcc4' : P.name.startsWith('maple') ? '#d6a06a' : P.name.startsWith('fir') ? '#6f9468' : '#8fb070'; for (const t of P.inst) { x.beginPath(); x.arc(X(t.x), Y(t.z), 6, 0, TAU); x.fill(); } }
   const big = W.walls.filter(w => !w.rock && !w.low && !w.plant && w.y1 - w.y0 > 2.6 && w.y0 < 4 && w.y1 < 35 && (w.hi[0] - w.lo[0]) * (w.hi[1] - w.lo[1]) > 5); x.fillStyle = 'rgba(60,40,30,.25)'; x.save(); x.translate(3, 4); for (const w of big) { shape(w); x.fill(); } x.restore(); for (const w of big) { const cx = (w.lo[0] + w.hi[0]) / 2, cz = (w.lo[1] + w.hi[1]) / 2; x.fillStyle = Math.abs(cx) < 34 && cz < -44 && cz > -106 ? '#5f9a9c' : cz > 224 ? '#d8d5cc' : Math.abs(cx) < 24 && cz > 50 && cz < 130 ? '#6fa0a0' : cx < -60 && cz < -50 ? '#a08a72' : cx > 60 && cz < -40 ? '#c9d6d8' : cz < -125 ? '#b98a62' : '#c47a58'; shape(w); x.fill(); x.strokeStyle = 'rgba(60,40,30,.35)'; x.lineWidth = 1; x.stroke(); }
   mapFeatures(W, x, X, Y, s / AREA.d);
-mapLine(x, X, Y); { for (const [st, lw] of [['rgba(40,50,46,.55)', 5], ['#f4ead0', 2.4]]) { x.strokeStyle = st; x.lineWidth = lw; x.beginPath(); FENCE.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); x.stroke(); } } return c;
+mapLine(x, X, Y); { for (const [st, lw] of [['rgba(40,50,46,.55)', 5], ['#f4ead0', 2.4]]) { x.strokeStyle = st; x.lineWidth = lw; x.beginPath(); FENCE.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); x.stroke(); } } /* 花時計の村の駅 */ x.fillStyle = 'rgba(60,40,30,.3)'; x.fillRect(X(15) + 3, Y(-209.6) + 4, X(25.9) - X(15), Y(-203.4) - Y(-209.6)); x.fillStyle = '#c47a58'; x.strokeStyle = 'rgba(60,40,30,.4)'; x.lineWidth = 1.4; x.fillRect(X(15), Y(-209.6), X(25.9) - X(15), Y(-203.4) - Y(-209.6)); x.strokeRect(X(15), Y(-209.6), X(25.9) - X(15), Y(-203.4) - Y(-209.6)); x.beginPath(); x.moveTo(X(15), Y(-206.5)); x.lineTo(X(25.9), Y(-206.5)); x.stroke(); return c;
 }
 // 岩山の起伏：高さ場に北西からの光を当てて陰影をつける
 function relief(x, X, Y, k) {
