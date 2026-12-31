@@ -54,7 +54,7 @@ export class Party {
   }
   cups() { const o = this.a.W.cupOwn; o.forEach(c => { c.men = 0; }); const add = r => { if (r && r[0] === 'cups') o[Math.floor(r[1] / 3) % 12].men++; }; add(this.on.res); for (const m of this.on.mates.M.values()) add(m.r); }
   ui() {
-    const b = $('bco'), c = $('cop'), q = this.mine; if (q) { const k = q.g + '/' + q.m.join() + '/' + q.m.map(i => (this.mate(i) || {}).n || '').join(); if (c.dataset.k !== k || c.hidden) { c.dataset.k = k; this.card(c, q); } } c.hidden = !q; const r = this.near, o = r && this.open(r); b.hidden = !r || !!q || !this.on.on || !this.on.mates.size || r.check && !!r.check(); if (b.hidden) return;
+    const b = $('bco'), c = $('cop'), q = this.mine; if (q) { if (c.hidden) $('tip').classList.add('off'); /* 待ち札に重なる説明は、しまう */ const k = q.g + '/' + q.m.join() + '/' + q.m.map(i => (this.mate(i) || {}).n || '').join(); if (c.dataset.k !== k || c.hidden) { c.dataset.k = k; this.card(c, q); } } c.hidden = !q; const r = this.near, o = r && this.open(r); b.hidden = !r || !!q || !this.on.on || !this.on.mates.size || r.check && !!r.check(); if (b.hidden) return;
     const m = o && this.mate(o.m[0]), t = m ? `${m.n}さん${o.m.length > 1 ? 'たち' : ''}と乗る（${o.m.length}/${PARTY[o.r][0]}人）` : SHORT[r.id] ? SHORT[r.id] + 'の仲間を集める' : 'いっしょに乗る仲間を集める'; if (b.dataset.t !== t) { b.dataset.t = t; b.textContent = t; }
   }
   // 待っているあいだの札

@@ -41,5 +41,5 @@ export const show = {
   // 「やめる」は、操作しているあいだは消しておく
   quit(v) { this.set('qx', !!v, a => $('wgx').classList.toggle('no', !a)); },
   hold(v) { this.set('ho', v === null ? -1 : Math.round(v * 60), a => { $('wgf').classList.toggle('big', a >= 0); $('wgf').style.setProperty('--v', a >= 0 ? a / 60 : 0); }); },
-  result(o) { $('wrk').textContent = o.win ? rank(o.pt) : o.n ? '灯を' + o.n + 'つ取り返しました' : 'また、いっしょに飛びましょう'; $('wrs').textContent = o.win ? '北斗の七つの灯が、園に戻りました。' : '残りの灯は、また取り返しに行けます。'; const L = $('wrl'); L.textContent = ''; for (const [a, b] of o.rows) L.append(el('dt', '', a), el('dd', '', b)); $('wrr').textContent = o.note || ''; this.hush(); $('wr').classList.add('on'); this.mode('end'); },
+  result(o) { $('wrk').textContent = o.win ? rank(o.pt) : o.n ? '灯を' + o.n + 'つ取り返しました' : 'また、いっしょに飛びましょう'; $('wrs').textContent = (o.mate ? o.mate + 'さんといっしょに飛びました。' : '') + (o.win ? '北斗の七つの灯が、園に戻りました。' : '残りの灯は、また取り返しに行けます。'); const L = $('wrl'); L.textContent = ''; for (const [a, b] of o.rows) L.append(el('dt', '', a), el('dd', '', b)); $('wrr').textContent = o.note || ''; this.hush(); $('wr').classList.add('on'); this.mode('end'); },
 };
