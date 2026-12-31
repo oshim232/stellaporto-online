@@ -30,7 +30,7 @@ export class Treats {
     this.pick = !this.free ? null : m ? this.has(m) && this.far(m) < REACH && m.v < .6 ? m : null : near ? this.on.close(this.a.PLR.p, q => this.has(q)) : null; this.ui();
     if (this.pick && !this.got && !this.a.mem.get('shrt')) { this.a.mem.set('shrt', 1); this.a.tip('「ちょっとちょうだい」を押すと、相手のポップコーンを分けてもらえるように、お願いできます。', 7000); }
   }
-  ui() { const b = $('bshr'), g = this.got, show = !!this.pick || !!this.ask, t = !show ? '' : g ? `もらって食べる（あと${g.n}回）` : this.ask ? '返事を待っています' : CALL; b.hidden = !show; if (t && b.textContent !== t) b.textContent = t; b.disabled = !!(g ? this.go || this.T > .8 || this.sent : this.ask); b.classList.toggle('hot', !!g); }
+  ui() { const b = $('bshr'), g = this.got, show = !!this.pick || !!this.ask, t = !show ? '' : g ? 'もらって|食べる' : this.ask ? '返事を|待っています' : 'ちょっと|ちょうだい'; b.hidden = !show; if (t && b.dataset.t !== t) { b.dataset.t = t; const e = b.lastElementChild; e.textContent = ''; t.split('|').forEach((x, i) => { if (i) e.append(document.createElement('wbr')); e.append(x); }); } if (show) { const n = g ? g.n : 0, i = b.firstElementChild; if (n) i.dataset.n = n; else delete i.dataset.n; b.setAttribute('aria-label', g ? `もらって食べる（あと${n}回）` : bare(t)); } b.disabled = !!(g ? this.go || this.T > .8 || this.sent : this.ask); b.classList.toggle('hot', !!g); }
   press() { const m = this.pick; if (!m || !this.free) return; if (this.got) return this.walk(m); if (this.ask) return; this.ask = m.i; if (!this.send({ q: 'ask', i: m.i })) this.ask = 0; this.on.pop.stop(); this.face(m); this.ui(); }
   face(m, t = 1.4) { this.to = { i: m.i, t }; }
   // --- 返事をする ---

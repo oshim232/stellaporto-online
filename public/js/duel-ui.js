@@ -32,7 +32,7 @@ export class DuelUI {
   // m: 誘う相手。なければ、続けて遊ぶときの選び直し
   menu(m) {
     this.to = m; const b = $('gsl'), rec = this.a.mem.get('duel') || {}; cut($('gst'), m ? `${m.cut}さんと|遊ぶ` : 'ほかの遊び'); $('gsn').textContent = m ? '相手が受けると始まります。' : '相手も同じ遊びを選ぶと始まります。'; b.textContent = '';
-    for (const g of GAMES) { const e = el('button', '', 'gsb'), d = el('span', '', 'nm'), r = rec[g.id]; d.append(el('b', g.n), cut(el('span'), g.d)); if (r) d.append(el('small', `これまで ${r[0]}勝 ${r[1]}敗${r[2] ? ` ${r[2]}分け` : ''}`)); e.append(icon(g.id), d); e.onclick = () => { this.a.open(null); if (m) this.D.invite(m, g.id); else if (this.m) this.more(g.id); }; b.append(e); } this.a.open('gs');
+    for (const g of GAMES) { const e = el('button', '', 'gsb'), r = rec[g.id]; e.append(icon(g.id), cut(el('b'), cn(g.id))); if (r) e.append(cut(el('small'), `${r[0]}勝|${r[1]}敗`)); e.setAttribute('aria-label', `${g.n}。${g.d.replace(/\|/g, '')}`); /* 遊び方は、始まるときに大きく出る。ここでは名前だけにして、うしろのキャラクターを見せる */ e.onclick = () => { this.a.open(null); if (m) this.D.invite(m, g.id); else if (this.m) this.more(g.id); }; b.append(e); } this.a.open('gs');
   }
   // --- お誘いのカード ---
   card() {
