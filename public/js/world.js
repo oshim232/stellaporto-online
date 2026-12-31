@@ -13,6 +13,9 @@ import { buildGalleria } from './w-galleria.js';
 import { buildHub, buildCastle } from './w-castle.js';
 import { buildLands, mountH, MT } from './w-lands.js';
 import { buildOuter } from './w-outer.js';
+import { canalProtos } from './canal-props.js';
+import { buildCanal, mapLine } from './w-canal.js';
+import { FENCE, fenceD } from './w-fence.js';
 import { popStands } from './pop-stand.js';
 import { buildRoost } from './w-roost.js';
 import { buildParade } from './w-parade.js';
@@ -46,11 +49,11 @@ export class Ground {
 
 export async function buildWorld(q, tick) {
   const W = new Scene(q), g = W.g; W.ground = new Ground(q.gmap || 1536); W.signs = new Signs(2048, 2816, q.sgn || 1); W.dyn = []; W.zones = []; W.rides = []; W.q = q; W.fount = []; W.jets = []; W.seats = []; W.sh = { mono: 0, coaster: 0, ferris: 0 };
-  defineTrees(W); defineProps(W); shopProtos(W); await tick(.1);
-  const steps = [buildStation, buildGate, buildGalleria, buildHub, buildCastle, buildLands, buildShops, buildOuter, popStands, buildRoost, buildParade]; for (let i = 0; i < steps.length; i++) { g.m.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); g.st.length = 0; g.uvs = 1; g.ao = 1; const r = steps[i](W); if (r && r.then) await r; if (g.st.length) console.warn('matrix stack', steps[i].name, g.st.length); await tick(.15 + .6 * (i + 1) / steps.length); }
+  defineTrees(W); defineProps(W); shopProtos(W); canalProtos(W); await tick(.1);
+  const steps = [buildStation, buildGate, buildGalleria, buildHub, buildCastle, buildLands, buildShops, buildOuter, buildCanal, popStands, buildRoost, buildParade]; for (let i = 0; i < steps.length; i++) { g.m.set([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); g.st.length = 0; g.uvs = 1; g.ao = 1; const r = steps[i](W); if (r && r.then) await r; if (g.st.length) console.warn('matrix stack', steps[i].name, g.st.length); await tick(.15 + .6 * (i + 1) / steps.length); }
   // 平らな地面（舗装はシェーダーが塗り分ける）
   W.use('ground'); W.layer('ground'); g.set('paver', [1, 1, 1]); const n = 12; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x0 = AREA.x0 + AREA.w * i / n, x1 = AREA.x0 + AREA.w * (i + 1) / n, z0 = AREA.z0 + AREA.d * j / n, z1 = AREA.z0 + AREA.d * (j + 1) / n; g.quad([x0, 0, z1], [x1, 0, z1], [x1, 0, z0], [x0, 0, z0]); }
-  friendWalls(W); gulls(W); await tick(.78); const [a, b] = W.ground.textures(); W.pruned = W.prune((x, z) => W.ground.at(x, z)); await tick(.82); const sc = W.finish(); await tick(.84); W.mapCv = drawMap(W); await tick(.87); sc.gA = a; sc.gB = b; sc.gM = [AREA.x0, AREA.z0, 1 / AREA.w, 1 / AREA.d]; sc.gId = new Float32Array([MID.grass, MID.setts, MID.marble, MID.herring, MID.aggregate, MID.skytile, MID.paver, MID.lime]);
+  friendWalls(W); gulls(W); await tick(.78); const [a, b] = W.ground.textures(); W.fenceD = fenceD; W.pruned = W.prune((x, z) => W.ground.at(x, z)); await tick(.82); const sc = W.finish(); await tick(.84); W.mapCv = drawMap(W); await tick(.87); sc.gA = a; sc.gB = b; sc.gM = [AREA.x0, AREA.z0, 1 / AREA.w, 1 / AREA.d]; sc.gId = new Float32Array([MID.grass, MID.setts, MID.marble, MID.herring, MID.aggregate, MID.skytile, MID.paver, MID.lime]);
   await W.signs.fonts(); sc.signTex = W.signs.draw(); W.signs = null; await tick(.92); sc.leafTex = leafTexture(q.leaf || 512); await tick(.98);
   sc.volO = [AREA.x0, -1, AREA.z0]; sc.volSz = [AREA.w, 45, AREA.d]; sc.center = [0, 0, 18]; if (!sc.probes.length) sc.probes = [[0, 2.4, 20]]; const mw = sc.matw = []; const set = (k, d, n) => mw[MID[k]] = [d, n]; set('marble', .1, 1); set('paint', .12, 1); set('brass', .1, 1); set('panel', .35, .8); set('window', 0, 1); set('canvas', .3, 1); set('skytile', .4, 1); set('damask', .1, 1); set('carpet', .15, 1); set('timber', .3, 1.1); set('rock', .7, 1.3); set('hedge', .5, 1.2); set('ashlar', .55, 1.15); set('iron', .3, 1);
   W.sc = sc; return W;
@@ -82,7 +85,7 @@ function drawMap(W) {
   relief(x, X, Y, s / AREA.d); { const k = s / AREA.d, el = (rx, rz, f, st) => { x.beginPath(); x.ellipse(X(0), Y(-76), rx * k, rz * k, 0, 0, TAU); if (f) { x.fillStyle = f; x.fill(); } if (st) { x.strokeStyle = st; x.lineWidth = 2; x.stroke(); } }; x.save(); x.translate(3, 4); el(32, 27.5, 'rgba(20,60,70,.3)'); x.restore(); el(32, 27.5, '#efe5cd', '#fbf6e8'); x.fillStyle = '#e7d7b8'; x.fillRect(X(-4.8), Y(-117), 9.6 * k, 82 * k); } x.fillStyle = 'rgba(70,96,60,.32)'; for (const P of W.protos) if (/^(oak|linden|cherry|maple|fir|palm)/.test(P.name)) for (const t of P.inst) { x.beginPath(); x.arc(X(t.x) + 2, Y(t.z) + 2, 6.5, 0, TAU); x.fill(); } for (const P of W.protos) if (/^(oak|linden|cherry|maple|fir|palm)/.test(P.name)) { x.fillStyle = P.name.startsWith('cherry') ? '#e6bcc4' : P.name.startsWith('maple') ? '#d6a06a' : P.name.startsWith('fir') ? '#6f9468' : '#8fb070'; for (const t of P.inst) { x.beginPath(); x.arc(X(t.x), Y(t.z), 6, 0, TAU); x.fill(); } }
   const big = W.walls.filter(w => !w.rock && !w.low && !w.plant && w.y1 - w.y0 > 2.6 && w.y0 < 4 && w.y1 < 35 && (w.hi[0] - w.lo[0]) * (w.hi[1] - w.lo[1]) > 5); x.fillStyle = 'rgba(60,40,30,.25)'; x.save(); x.translate(3, 4); for (const w of big) { shape(w); x.fill(); } x.restore(); for (const w of big) { const cx = (w.lo[0] + w.hi[0]) / 2, cz = (w.lo[1] + w.hi[1]) / 2; x.fillStyle = Math.abs(cx) < 34 && cz < -44 && cz > -106 ? '#5f9a9c' : cz > 224 ? '#d8d5cc' : Math.abs(cx) < 24 && cz > 50 && cz < 130 ? '#6fa0a0' : cx < -60 && cz < -50 ? '#a08a72' : cx > 60 && cz < -40 ? '#c9d6d8' : cz < -125 ? '#b98a62' : '#c47a58'; shape(w); x.fill(); x.strokeStyle = 'rgba(60,40,30,.35)'; x.lineWidth = 1; x.stroke(); }
   mapFeatures(W, x, X, Y, s / AREA.d);
-  if (W.track) { x.strokeStyle = '#8f8a80'; x.lineWidth = 5; x.beginPath(); for (let k = 0; k <= W.track.length; k += 4) { const p = W.track.at(k); x[k ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[2])); } x.stroke(); x.strokeStyle = '#f6f1e4'; x.lineWidth = 2; x.stroke(); } return c;
+mapLine(x, X, Y); { for (const [st, lw] of [['rgba(40,50,46,.55)', 5], ['#f4ead0', 2.4]]) { x.strokeStyle = st; x.lineWidth = lw; x.beginPath(); FENCE.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](X(p[0]), Y(p[1]))); x.stroke(); } } return c;
 }
 // 岩山の起伏：高さ場に北西からの光を当てて陰影をつける
 function relief(x, X, Y, k) {

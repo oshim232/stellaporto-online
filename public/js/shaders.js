@@ -73,7 +73,7 @@ void main(){vec2 g=(vP.xz-uGM.xy)*uGM.zw;vec4 A=texture(uGA,g),B=texture(uGB,g);
  else{c=mix(c,c*vec3(.45,.43,.43),di);c=mix(c,min(c*vec3(1.5,1.42,1.28)+.03,.8),li);}
  vec2 t=(n.xy*2.-1.)*k.w;t=t*vec2(1,1);vec3 N;vec2 tw=R*vec2(t.x,t.y);N=normalize(vec3(tw.x,1.,tw.y));
  float gum=smoothstep(.72,.78,texture(uNoise,vP.xz*.37).b)*.1;c*=1.-gum;
- if(uWet.x>0.&&!hall&&id!=int(uGid[0].x)&&!(vP.z>216.&&vP.z<252.)&&length(vP.xz-vec2(122.,4.))>12.4&&length(vP.xz-vec2(124.,-102.))>19.3){float hg=n.a;vec2 pq=vP.xz-vec2(-3.,21.);float pd=smoothstep(.43,.55,n1.g*.62+n1.b*.38+.14*(1.-hg)+.12*exp(-dot(pq*vec2(.055,.12),pq*vec2(.055,.12)))-.16*(1.-uWet.x));c*=mix(1.,mix(.8,.58,pd),uWet.x);r=mix(r,mix(.2,.04,pd),uWet.x*.96);N=normalize(mix(N,vec3(0,1,0),mix(.5,.99,pd)*uWet.x));}
+ if(uWet.x>0.&&!hall&&id!=int(uGid[0].x)&&!(vP.z>229.&&vP.z<246.&&abs(vP.x)<15.)&&length(vP.xz-vec2(122.,4.))>12.4&&length(vP.xz-vec2(124.,-102.))>19.3){float hg=n.a;vec2 pq=vP.xz-vec2(-3.,21.);float pd=smoothstep(.43,.55,n1.g*.62+n1.b*.38+.14*(1.-hg)+.12*exp(-dot(pq*vec2(.055,.12),pq*vec2(.055,.12)))-.16*(1.-uWet.x));c*=mix(1.,mix(.8,.58,pd),uWet.x);r=mix(r,mix(.2,.04,pd),uWet.x*.96);N=normalize(mix(N,vec3(0,1,0),mix(.5,.99,pd)*uWet.x));}
  float ge=0.;if(id==int(uGid[1].y)&&di>.4){ge=di*uSunC.w*2.6;c=mix(c,vec3(.25,.85,1.),uSunC.w);}put(c,n.a,N,clamp(r+(mac-.5)*.12,.05,1.),0,0.,ge,1.,0.);}`;
 
 // 葉・花びら：カード状。uLeaf は配列
@@ -114,7 +114,7 @@ void main(){if(vP.y<uClip||(uClip>-40.&&vM.x==43u))discard;int m=int(vM.x);vec3 
 #ifdef LEAF
  vec4 a=texture(uLeaf,vec3(vU,float(vM.y)));if(a.a<.45)discard;c=a.rgb*a.rgb*vC.rgb*vC.rgb*1.25;
 #else
- {vec3 Ng=cross(dFdx(vP),dFdy(vP));if(dot(Ng,vP-uCam.xyz)>0.)Ng=-Ng;if(dot(N,Ng)<0.)N=-N;}c=vC.rgb*vC.rgb;if(m<40){vec4 a=texture(uAlb,vec3(vU*uMat[m].x,float(m)),1.);c*=a.rgb*a.rgb;}else if(m==40){vec4 s=texture(uSign,vU);c=s.rgb*s.rgb;e=float(vM.y)/255.*(vM.w>0u?1.:uSunC.w)*3.2;}else if(m==42)e=(exp2(float(vM.y)/255.*7.)-1.)*(vM.w>0u?1.:uSunC.w);else if(m==41){float on=step(h11(float(vM.w)/255.*997.),uSunC.w*.72);c=mix(vec3(.05),vec3(.8,.5,.26),on);e=on;}else if(m==43)c=vec3(.05,.08,.09);
+ {vec3 Ng=cross(dFdx(vP),dFdy(vP));if(dot(Ng,vP-uCam.xyz)>0.)Ng=-Ng;if(dot(N,Ng)<0.)N=-N;}c=vC.rgb*vC.rgb;if(m<40){vec4 a=texture(uAlb,vec3(vU*uMat[m].x,float(m)),1.);c*=a.rgb*a.rgb;}else if(m==40){vec4 s=texture(uSign,vU);c=s.rgb*s.rgb;e=float(vM.y)/255.*(vM.w>0u?1.:uSunC.w)*3.2;}else if(m==42)e=(exp2(float(vM.y)/255.*7.)-1.)*(vM.w>0u?1.:uSunC.w);else if(m==41&&vM.y==3u){vec2 k=vU/vec2(3.3,3.4),id=floor(k),f=fract(k)-.5;float fw=smoothstep(.3,.9,fwidth(k.x)+fwidth(k.y)),w=mix(step(abs(f.x),.31)*step(abs(f.y+.02),.3),.37,fw),on=mix(step(h12(id+float(vM.w)*7.),uSunC.w*.26),uSunC.w*.26,fw);c=mix(vC.rgb*vC.rgb*.93,mix(vec3(.05,.07,.09),vec3(.75,.54,.31),on),w);e=on*w*.5;}else if(m==41){float on=step(h11(float(vM.w)/255.*997.),uSunC.w*.72);c=mix(vec3(.05),vec3(.8,.5,.26),on);e=on;}else if(m==43)c=vec3(.05,.08,.09);
 #endif
  float nl=max(dot(N,uSun.xyz),0.);float s=nl>0.?shFast(vP,N):1.;vec3 L=c*(uSunC.rgb*nl*s/PI+ambient(vP,N,1.,c))+c*e;float d=length(vP-uCam.xyz);
  // 水面に映る灯り：本来の視点の灯りの表を引き直す

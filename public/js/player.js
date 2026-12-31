@@ -2,7 +2,7 @@
 import { clamp, mix, PI, TAU, norm, cross, add, mul, sub } from './math.js';
 import { turn } from './crowd.js';
 export class Player {
-  constructor(W, body) { this.W = W; this.b = body; this.p = [0, 8.3, 240.5]; this.yaw = 0; this.pitch = -.04; this.v = 0; this.fp = false; this.dist = 3.7; this.cd = 3.7; this.run = false; this.jx = this.jy = 0; this.keys = {}; this.ride = null; this.face = PI; this.step = 0; this.vy = 0; this.bob = 0; this.lookX = this.lookY = 0; this.eye = null; this.hold = null; } // hold: 着がえや撮影のあいだは歩かず、なぞる操作をこの関数に渡す
+  constructor(W, body) { this.W = W; this.b = body; this.p = [0, 0, 243.5]; this.yaw = 0; this.pitch = -.04; this.v = 0; this.fp = false; this.dist = 3.7; this.cd = 3.7; this.run = false; this.jx = this.jy = 0; this.keys = {}; this.ride = null; this.face = PI; this.step = 0; this.vy = 0; this.bob = 0; this.lookX = this.lookY = 0; this.eye = null; this.hold = null; } // hold: 着がえや撮影のあいだは歩かず、なぞる操作をこの関数に渡す
   bind(cv, ui) {
     const ac = new AbortController(), sg = { signal: ac.signal }; this.unbind = () => { try { this.letgo(); } catch (_) { } ac.abort(); }; const P = new Map(), T = new Map(); let joy = null, look = null, pd = 0; this.ui = ui; const S = .0052; /* P: 見回しと拡大に使う指、T: 画面に触れている指ぜんぶの控え（n は touch の一覧での番号） */ const lk = (dx, dy, k = S) => { this.gaze = performance.now(); if (this.hold) this.hold(dx, dy); else if (this.ride) { if (this.ride.drag) this.ride.drag(dx); else this.lookX -= dx * k; this.lookY = clamp(this.lookY - dy * k, -1.2, 1.2); } else { this.yaw -= dx * k; this.pitch = clamp(this.pitch - dy * k, -1.25, 1.2); } };
     const aim = (k, e) => this.ride && this.ride.aim && this.ride.aim(k, e);
