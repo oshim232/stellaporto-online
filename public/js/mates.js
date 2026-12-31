@@ -10,7 +10,7 @@ const ICON = 2.4, TALK = 4.6; // しぐさの印と、ひとことを見せる�
 // 来園者の席に鍵を付け、席を決めた乗り物のカメラを席に合わせる
 export function seatUp(W) {
   const n = {}; for (const s of W.seats) if (s.rd) { const k = n[s.rd] = n[s.rd] || []; s.key = s.rd + ':' + k.length; k.push(s); } W.npc = n; W.busy = new Set();
-  for (const r of W.rides) { if (!r.seat) continue; const own = r.seat, cam = r.cam, L = n[r.id] || []; r.at = 0; r.key = s => { const j = r.npc && s ? r.npc(s) : -1; return j < 0 || !L.length ? '' : L[j % L.length].key; }; r.mat = (s, t) => { const j = r.npc && s ? r.npc(s) : -1; return j < 0 || !L.length ? own(s, t) : L[j % L.length].m(t); }; r.cam = t => { if (!r.at && !r.eye) return cam(t); const m = r.mat(r.at, t); return { p: xf(m, [0, 1.34, .14]), f: norm([m[8] - m[4] * .07, m[9] - m[5] * .07, m[10] - m[6] * .07]), up: norm([m[4], m[5], m[6]]) }; }; }
+  for (const r of W.rides) { if (!r.seat) continue; const own = r.seat, cam = r.cam, L = n[r.id] || []; r.at = 0; r.key = s => { const j = r.npc && s ? r.npc(s) : -1; return j < 0 || !L.length ? '' : L[j % L.length].key; }; r.mat = (s, t) => { const j = r.npc && s ? r.npc(s) : -1; return j < 0 || !L.length ? own(s, t) : L[j % L.length].m(t); }; r.cam = t => { if (!r.at && !r.eye) return cam(t); const m = r.mat(r.at, t), [h, z, d] = r.over || [1.34, .14, .07]; /* over: たてに並ぶ席は、前の人の頭ごしに見る */ return { p: xf(m, [0, h, z]), f: norm([m[8] - m[4] * d, m[9] - m[5] * d, m[10] - m[6] * d]), up: norm([m[4], m[5], m[6]]) }; }; }
 }
 
 export class Mates {
