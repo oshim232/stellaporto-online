@@ -2,9 +2,12 @@
 // 腕の短い体でも見分けがつくよう、体ごとの動き（跳ねる・かたむく・回る）と、空いている腕の動きを組み合わせる
 import { PI, TAU, clamp, mix, smooth } from './math.js';
 import { danceM, danceU } from './parade-dance.js';
-export const LAST = { wave: 3, cheer: 3.2, clap: 3.2, bow: 2.7, point: 3, photo: 3.4, dance: 6.6, heart: 2.6, eat: 2.4, share: 2.4 };
+export const LAST = { wave: 3, cheer: 3.2, clap: 3.2, bow: 2.7, point: 3, photo: 3.4, dance: 6.6, heart: 2.6, eat: 2.4, share: 2.4, lick: 5.2 };
 // ポップコーンをひとくち食べる進み具合（続けて食べるときは、同じ長さでくり返す）。k 手をのばす度合い、m 入れ物（0）から口（1）へ、dig 中をさぐる、has 1つぶを持っている、chew もぐもぐする
 export const bite = T => { T %= LAST.eat; const on = (a, b) => T > a && T < b; return { T, k: smooth(0, .34, T) * (1 - smooth(1.24, 1.72, T)), m: smooth(.62, .98, T), dig: on(.34, .62) ? Math.sin((T - .34) / .28 * PI) : 0, has: on(.5, 1.12), chew: smooth(1.05, 1.2, T) * (1 - smooth(2.05, 2.35, T)) }; };
+
+// 手に持った物を口へ運ぶ度合い。lick 2回食べる、blow しゃぼん玉をふく、spark 花火を前へ出す
+export const lick = (T, q) => q !== 'lick' ? smooth(0, .3, T) : (T %= 2.5, smooth(.05, .45, T) * (1 - smooth(1.35, 1.8, T)));
 
 // free: 空いている腕（1 左＝+x、-1 右）。手をふる・指さすのに使う  hold: 物を持っている腕を上げてよい角度（ない体は両手とも空く）
 // L R: 休んでいるときの腕の向き  n: 腕の長さ  hw cy: 顔の横に手を出す位置（半幅・高さ）  gy zf: 胸の前に手を出す位置（高さ・前）  cx: 顔の中心のずれ（どれも見本の px）
@@ -61,6 +64,10 @@ export function act(q, T, c, du) {
     const B = du || NONE, b = bite(T), u = T % LAST.eat, k = b.k * (1 - b.m), w = Math.sin(T * 13) * b.chew; M.off = 90; M.arm = 1.55; M.hide = 1; M.fun = .5 * b.chew; M.a = (c.one ? .2 : .13) * k; M.ta = c.one ? 0 : .1 * k; M.dz = .05 * k; M.sq = 1 + .028 * w - .05 * bump(u, 1.12, .07); M.hr = .035 * Math.sin(T * 6.5) * b.chew; M.ha = -.07 * bump(u, 1.08, .16) + .06 * b.dig;
     if (c.tip) { const f2 = bump(u, .52, .12); both(s => hand(c, s, hw * .6, gy - 10 + 50 * f2, zf + 40)); M.ha = -.24 * bump(u, .92, .24) + .1 * f2; M.y = .05 * bump(u, 1.12, .1); }
     else { const A = f > 0 ? M.L : M.R; A[0] = mix(B.sx || 0, (c.cx || 0) + f * 13, b.m); A[1] = mix((B.sy || gy) + 8 - 9 * b.dig, (B.my || cy) - 6, b.m); A[2] = mix(B.sz || zf + 80, (B.mz || zf) + 7, b.m); A[3] = b.k; }
+  }
+  else if (q === 'spark') { const k = lick(T, q), A = f > 0 ? M.L : M.R; A[0] = (c.cx || 0) + f * hw * (c.tip ? .9 : .62); A[1] = cy - 14 + 3 * Math.sin(T * 1.7); A[2] = zf + 34; A[3] = k; M.off = 60; M.arm = 1.5; M.hide = 1; M.ha = -.05 * k; M.fun = .4 * k; } // 手持ち花火を、体の前へ出す
+  else if (q === 'lick' || q === 'blow') { // 屋台の景品を、口もとへ運ぶ。腕の届かないものは、体をかたむけて近づける
+    const B = du || NONE, k = lick(T, q), u = T % 2.5, ch = q === 'lick' ? smooth(1.0, 1.2, u) * (1 - smooth(2.1, 2.4, u)) : 0, w = Math.sin(T * 13) * ch; const A = f > 0 ? M.L : M.R; A[0] = (c.cx || 0) + f * (c.tip ? hw * .5 : 22); A[1] = (B.my || cy) - 26; A[2] = (B.mz || zf) + 16; A[3] = k; M.off = 60; M.arm = 1.5; M.hide = 1; M.ha = .06 * k; M.hr = f * .05 * k + .035 * Math.sin(T * 6.5) * ch; M.sq = 1 + .028 * w; M.y = .02 * Math.abs(w); M.fun = .4 * ch; if (c.tip) { M.a = .08 * k; M.r = f * .06 * k; }
   }
   else if (DUEL.has(q)) face2(q, T, c, du || NIL);
   return M;

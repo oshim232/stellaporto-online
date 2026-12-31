@@ -1,5 +1,5 @@
 // お店と着がえ：園内の店で星コインを使って買い、その場で試し、いつでも着がえる。持ち物と着ている物は、この端末の中にだけ残す
-import { GOODS, SLOT, PART, SHOPS, ALLG, goodBy, idOf, partOf, numOf, soldAt } from './goods.js';
+import { GOODS, SLOT, PART, SHOPS, ALLG, SHEET, PRIZES, isPrize, goodBy, idOf, partOf, numOf, soldAt } from './goods.js';
 import { WEARS, okWear } from './share.js';
 import { Wear, seen } from './wear.js';
 import { coin } from './pop.js';
@@ -8,7 +8,8 @@ import { PI, TAU, clamp, mix, norm, cross } from './math.js';
 const $ = id => document.getElementById(id), el = (t, x, k) => { const e = document.createElement(t); if (x) e.textContent = x; if (k) e.className = k; return e; };
 const FRAME = 7, ZERO = () => new Array(WEARS).fill(0), COLS = 8, ROWS = 8; // COLS ROWS: 品物の絵（icons/goods.webp）の並び
 // 品物の絵
-export const pict = (id, tag = 'i') => { const e = el(tag, '', 'gpc'), i = ALLG.indexOf(id); e.style.backgroundPosition = `${i % COLS / (COLS - 1) * 100}% ${Math.floor(i / COLS) / (ROWS - 1) * 100}%`; return e; };
+// id が 0 なら、屋台で当たる使う物の n 番目
+export const pict = (id, tag = 'i', n = 0) => { const e = el(tag, '', 'gpc'), i = SHEET.indexOf(id); if (i < 0) { const j = id ? PRIZES.indexOf(id) : PRIZES.length + n; e.classList.add('prz'); e.style.backgroundPosition = `${j % 5 * 25}% ${Math.floor(j / 5) * 50}%`; return e; } e.style.backgroundPosition = `${i % COLS / (COLS - 1) * 100}% ${Math.floor(i / COLS) / (ROWS - 1) * 100}%`; return e; };
 
 export class Shop {
   // on: いっしょに歩くしくみの本体（online.js）
@@ -41,13 +42,14 @@ export class Shop {
   ui() {
     const m = this.mode, S = m === 'shop' ? SHOPS[this.shop.k] : null, L = this.list(), box = $('spl'), sg = $('sps'); $('spn').textContent = S ? S.n : 'きがえ'; sg.hidden = !!S; $('sp').dataset.m = m; if (!S && !sg.children.length) for (const [k, t] of [['own', '持っている物'], ['cat', 'カタログ']]) { const b = el('button', t); b.dataset.k = k; b.onclick = () => { this.mode = k; this.sel = 0; this.try = null; this.put(); this.ui(); box.scrollTop = 0; }; sg.append(b); } for (const b of sg.children) b.setAttribute('aria-pressed', b.dataset.k === m);
     box.textContent = ''; let s0 = -1; const parts = new Set(L.map(partOf)); if (!L.length) box.append(el('p', 'まだ何も持っていません。星コインは、アトラクションに乗るとたまります。カタログで、どの店に何があるかを見られます。', 'none'));
-    for (const id of L) { const s = partOf(id), g = goodBy(id), own = this.have.has(id), on = this.wears(id), b = el('button', '', 'gd'); if (s !== s0 && parts.size > 1) box.append(el('h3', PART[s])); s0 = s; b.append(pict(id), el('span', g[1])); const f = el('small', on ? '着ています' : own ? '持っています' : '', on ? 'on' : own ? 'has' : 'pr2'); if (!own) f.append(coin(), String(g[2])); b.append(f); b.dataset.i = id; b.setAttribute('aria-pressed', id === this.sel); b.onclick = () => this.pick(id); box.append(b); }
+    for (const id of L) { const s = partOf(id), g = goodBy(id), own = this.have.has(id), on = this.wears(id), b = el('button', '', 'gd'); if (s !== s0 && parts.size > 1) box.append(el('h3', PART[s])); s0 = s; b.append(pict(id), el('span', g[1])); const f = el('small', on ? '着ています' : own ? '持っています' : '', on ? 'on' : own ? 'has' : isPrize(id) ? '' : 'pr2'); if (!own) isPrize(id) ? f.append('屋台の景品') : f.append(coin(), String(g[2])); b.append(f); b.dataset.i = id; b.setAttribute('aria-pressed', id === this.sel); b.onclick = () => this.pick(id); box.append(b); }
     $('spo').hidden = m !== 'own' || !this.w; this.foot();
   }
   // 品物を選ぶ。身につける物は、その場で試着する
   pick(id) { const s = partOf(id), same = this.sel === id; this.sel = same && this.mode !== 'cat' && !this.have.has(id) ? 0 : id; this.a.snd.tick(1); this.try = this.sel && s < WEARS ? this.with(id) : null; this.part = this.sel ? s : -1; if (this.sel) this.turn = s === 3 ? 2.75 : 0; this.put(); for (const b of $('spl').querySelectorAll('.gd')) b.setAttribute('aria-pressed', +b.dataset.i === this.sel); this.foot(); }
   foot() {
     const id = this.sel, b = $('spb'), n = $('spg'), d = $('spd'); b.textContent = ''; b.className = ''; if (!id) { n.textContent = this.mode === 'shop' ? '押すと、試着できます' : this.mode === 'cat' ? '押すと、売っている店が分かります' : this.have.size ? '押すと、着がえられます' : ''; d.textContent = this.mode === 'own' && !this.have.size ? '' : '姿のほうを横になぞると、向きが変わります。'; b.hidden = true; return; } b.hidden = false; const g = goodBy(id), own = this.have.has(id), s = partOf(id); n.textContent = g[1]; d.textContent = g[3];
+    if (this.mode === 'cat' && !own && isPrize(id)) { d.textContent = g[3] + '。からくり遊園の屋台（射的・輪投げ・くじ引き）の景品です。'; b.textContent = '屋台へ行く'; b.disabled = false; return; }
     if (this.mode === 'cat' && !own) { const at = soldAt(id); d.textContent = `${g[3]}。${at.map(k => SHOPS[k].n).join('、')}で売っています。`; b.append(el('span', '店へ行く'), this.price(g[2])); b.disabled = !(this.a.W.shops || []).some(s => at.includes(s.k)); return; }
     b.disabled = false; if (own) { if (s === FRAME) { b.textContent = '写真を撮る'; b.className = 'sub'; d.textContent = g[3] + '。写真を撮るときに選べます。'; } else { b.textContent = this.wears(id) ? 'はずす' : '着る'; b.className = this.wears(id) ? 'sub' : ''; } return; }
     const no = g[2] - this.on.pop.n; b.disabled = no > 0; b.append(el('span', no > 0 ? `あと${no}枚` : '買う'), this.price(g[2]));
@@ -55,7 +57,7 @@ export class Shop {
   price(n) { const q = el('span', '', 'pr2'); q.append(coin(), String(n)); return q; }
   // 下の大きなボタン
   act() {
-    const id = this.sel; if (!id) return; const s = partOf(id), n = numOf(id), g = goodBy(id), L = this.a.PLR; if (this.mode === 'cat' && !this.have.has(id)) { const at = soldAt(id), T = (this.a.W.shops || []).filter(s => at.includes(s.k)), p = L.ride ? L.eye : L.p; if (T.length) this.go(T.sort((a, b) => Math.hypot(a.x - p[0], a.z - p[2]) - Math.hypot(b.x - p[0], b.z - p[2]))[0].k); return; }
+    const id = this.sel; if (!id) return; const s = partOf(id), n = numOf(id), g = goodBy(id), L = this.a.PLR; if (this.mode === 'cat' && !this.have.has(id) && isPrize(id)) return this.on.fest.visit(); if (this.mode === 'cat' && !this.have.has(id)) { const at = soldAt(id), T = (this.a.W.shops || []).filter(s => at.includes(s.k)), p = L.ride ? L.eye : L.p; if (T.length) this.go(T.sort((a, b) => Math.hypot(a.x - p[0], a.z - p[2]) - Math.hypot(b.x - p[0], b.z - p[2]))[0].k); return; }
     if (this.have.has(id)) { if (s === FRAME) { this.a.open(null); this.a.photo(n); return; } const on = this.wears(id), w = this.with(id); if (on) { w[s] = 0; this.try = null; } this.set(w); this.a.snd.corn(on ? 'bite' : 'get'); this.after(); return; }
     if (!this.on.pop.spend(g[2])) return; this.have.add(id); if (s < WEARS) this.set(this.with(id), id); else { this.save(); if (this.on.on) this.on.net.send({ t: 'wear', w: this.w || 0, b: id }); } this.a.snd.corn('buy'); if (this.shop) this.clerk(this.shop, 'bow', 2.6); if (!L.ride) { const b = L.b; b.hi = 0; anew(b, 'cheer'); b.ges = { k: 'cheer', t: 1.9, to: null }; this.part = -1; this.turn = 0; } this.after(); this.said(s === FRAME ? '買いました。写真を撮るときに使えます' : '買いました。もう身につけています');
   }

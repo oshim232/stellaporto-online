@@ -34,6 +34,9 @@ export const BITES = 3, TREAT = 15e3;
 export const SLOTS = [60, 30, 30, 30, 40, 40, 40], WEARS = SLOTS.length;
 export const okWear = v => v === 0 || (Array.isArray(v) && v.length === WEARS && v.every((n, i) => Number.isInteger(n) && n >= 0 && n <= SLOTS[i]));
 
+// 屋台ゲーム（知らせ yt）。k: 使う景品の番号（1〜FEST）、g: 当てた景品の品物の番号（頭 2けた×100 ＋ 並びの番号）
+export const FEST = 6, okFest = o => (Number.isInteger(o.k) && o.k > 0 && o.k <= FEST) || (Number.isInteger(o.g) && o.g > 0 && o.g % 100 > 0 && o.g % 100 <= (SLOTS[Math.floor(o.g / 100)] || 0));
+
 // 「ついていく」と「追いはらう」。端末の番号（英小文字と数字16文字）は端末の中で作り、ほかの人には渡さない。サーバーが短い印（11文字）に直して、追いはらった相手を見分けるのに使う
 export const FOES = 40; // 追いはらった人を覚えておく数。接続の控え（2,048バイトまで）に入るように、増やしすぎない
 export const okDev = s => typeof s === 'string' && /^[a-z0-9]{16}$/.test(s), okMark = s => typeof s === 'string' && /^[a-z0-9]{11}$/.test(s);
